@@ -10,7 +10,7 @@ No es una imagen estática: es una aplicación web navegable (React 18 + Vite + 
 
 - El botón **Modo evaluación** (abajo a la izquierda) cambia de cuenta de demostración en un clic (estudiante, director, segundo director, Vicedecanatura y un correo externo que se rechaza), muestra la bandeja de correos simulados, reinicia los datos y activa las etiquetas de historias de usuario (por ejemplo «HU-04») sobre los componentes que las cumplen.
 - La ruta **/evaluacion** relaciona cada historia con la pantalla, la ruta y la cuenta donde se comprueba.
-- Para correrlo en local: `npm install` y `npm run dev` (http://localhost:5173). `npm test` ejecuta las 26 pruebas automáticas.
+- Para correrlo en local: en la carpeta `frontend/`, `npm install` y `npm run dev` (http://localhost:5173). `npm test` ejecuta las 26 pruebas automáticas.
 
 **Cobertura.** El prototipo **cubre el 100 % de las historias de usuario priorizadas en el Hito 1**. El backlog tiene 36 historias (22 Must, 9 Should y 5 Could), y las 22 Must, que forman el MVP, tienen cada una una pantalla navegable: catálogo, búsqueda y ficha (HU-01, 02, 04); acceso institucional (HU-08, 09); convocatoria (HU-12); postulación en tres pasos y decisión del director (HU-15 a 19, 21); tablero de Vicedecanatura (HU-24 a 26); ficha y convocatoria del director (HU-29, 30, 32); y datos y autorizaciones del estudiante (HU-33 a 36). Las tareas habilitadoras Must se simulan en el prototipo: TH-01 (carga inicial de fichas precargadas) con los datos de ejemplo, y TH-02 (registro de autorizaciones y revocaciones) con el estado de la aplicación. SP-01 es una investigación con la DNED y no tiene pantalla.
 

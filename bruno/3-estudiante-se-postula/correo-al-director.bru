@@ -1,0 +1,51 @@
+meta {
+  name: Correo al director sin datos del estudiante (HU-18)
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{mailpitUrl}}/api/v1/message/{{mailId}}
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  // The worker sends the outbox every few seconds: wait up to 15 s for this email in Mailpit.
+  const mailpit = bru.getEnvVar("mailpitUrl");
+  const recipient = bru.getEnvVar("directorEmail");
+  const wanted = "/director/postulaciones/" + bru.getVar("applicationId");
+  let found = "no-encontrado";
+  for (let attempt = 0; attempt < 15 && found === "no-encontrado"; attempt++) {
+    const query = encodeURIComponent("to:" + recipient);
+    const search = await bru.sendRequest({ method: "GET", url: `${mailpit}/api/v1/search?limit=10&query=${query}` });
+    for (const message of search.data.messages || []) {
+      const detail = await bru.sendRequest({ method: "GET", url: `${mailpit}/api/v1/message/${message.ID}` });
+      if ((detail.data.Text || "").includes(wanted)) {
+        found = message.ID;
+        break;
+      }
+    }
+    if (found === "no-encontrado") {
+      await bru.sleep(1000);
+    }
+  }
+  bru.setVar("mailId", found);
+}
+
+tests {
+  test("el director recibe el correo con el enlace a la postulación", function () {
+    expect(res.getStatus(), "no llegó a Mailpit en 15 s: ¿está corriendo el worker?").to.equal(200);
+    const app = bru.getEnvVar("baseUrl").replace(/\/api\/v1$/, "");
+    expect(res.getBody().Subject).to.equal("Nueva postulación en " + bru.getVar("seedbedName"));
+    expect(res.getBody().Text).to.include(app + "/director/postulaciones/" + bru.getVar("applicationId"));
+  });
+  test("el correo no incluye datos del estudiante", function () {
+    expect(res.getBody().Text).to.not.include("Estudiante de Prueba Bruno");
+    expect(res.getBody().Text).to.not.include(bru.getVar("studentEmail"));
+  });
+}
+
+docs {
+  Busca en Mailpit (http://localhost:8025) el correo que el worker envió al director.
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Ver el resultado (HU-21)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/me/applications
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("ve el mismo resultado que recibió por correo", function () {
+    const mine = res.getBody().items.find((item) => item.id === bru.getVar("applicationId"));
+    expect(mine.status).to.equal("rejected");
+  });
+}

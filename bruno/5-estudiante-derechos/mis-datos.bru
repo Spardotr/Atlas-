@@ -1,0 +1,27 @@
+meta {
+  name: Mis datos y autorizaciones (HU-33)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/me/data
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("muestra los datos personales y las postulaciones", function () {
+    expect(res.getBody().profile.email).to.equal(bru.getVar("studentEmail"));
+    expect(res.getBody().applications.length).to.be.above(0);
+  });
+  test("cada autorización muestra finalidad, fecha y versión del aviso", function () {
+    const consent = res.getBody().consents.find((item) => item.id === bru.getVar("consentId"));
+    expect(consent.purpose).to.equal("application");
+    expect(consent.notice_version).to.equal("v1.0");
+    expect(consent.granted_at).to.be.a("string");
+  });
+}

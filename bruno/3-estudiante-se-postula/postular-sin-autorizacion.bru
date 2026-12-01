@@ -1,0 +1,28 @@
+meta {
+  name: Sin autorización no se postula (HU-16, TH-02)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/calls/{{callId}}/applications
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "full_name": "Estudiante de Prueba Bruno",
+    "program": "Ingeniería de Sistemas y Computación",
+    "semester": 5,
+    "availability": "Entre 5 y 10 h por semana",
+    "motivation": "Quiero aprender sobre robots móviles."
+  }
+}
+
+tests {
+  test("responde 409", function () {
+    expect(res.getStatus()).to.equal(409);
+    expect(res.getBody().code).to.equal("consent_required");
+  });
+}

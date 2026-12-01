@@ -1,0 +1,21 @@
+meta {
+  name: Reclamar la ficha (HU-29)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/seedbeds/{{seedbedId}}/verification
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("queda verificada con fecha", function () {
+    expect(res.getBody().record_status).to.equal("verified");
+    expect(res.getBody().verified_at).to.be.a("string");
+  });
+}

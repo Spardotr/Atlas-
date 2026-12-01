@@ -1,0 +1,31 @@
+meta {
+  name: Rechazar la postulación (HU-19)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/applications/{{applicationId}}/decision
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "decision": "rejected"
+  }
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("la decisión queda registrada con fecha y hora", function () {
+    expect(res.getBody().status).to.equal("rejected");
+    expect(res.getBody().decided_at).to.be.a("string");
+  });
+}
+
+docs {
+  Rechaza para no gastar cupos; aceptar funciona igual. Encola el correo al estudiante (HU-21).
+}

@@ -1,0 +1,32 @@
+docs {
+  # Atlas API · flujo completo del MVP
+
+  Recorre el MVP de punta a punta contra la app local y comprueba los criterios de aceptación de cada
+  historia. Necesita la app corriendo (`docker compose up --build`): el backend con
+  `DEV_LOGIN_ENABLED=true`, el worker que envía los correos y Mailpit, donde la colección revisa los
+  correos al director (HU-18) y al estudiante (HU-21). docker compose ya deja todo así.
+
+  Correr todo en consola, desde esta carpeta:
+
+      npx @usebruno/cli@4.4.0 run -r --env local
+
+  En la app de Bruno: abrir la carpeta `bruno/`, elegir el ambiente `local` y usar *Run* sobre la
+  colección. Bruno guarda la cookie de sesión entre solicitudes, igual que el navegador.
+
+  Qué hace cada corrida:
+
+  1. Explora el catálogo sin sesión.
+  2. El director de demostración abre una convocatoria si no tiene una abierta, reclama su ficha y
+     prueba que un WhatsApp sin autorizar no se publica.
+  3. Un estudiante nuevo (`bruno.<hora>@unal.edu.co`) declara la mayoría de edad, autoriza el
+     tratamiento de datos y se postula.
+  4. Otro director no puede verla; el director del semillero la revisa y la rechaza (rechazar no gasta
+     cupos, así que la colección se puede correr muchas veces).
+  5. El estudiante ve el resultado, consulta y corrige sus datos, revoca la autorización y elimina su
+     perfil.
+  6. La Vicedecanatura consulta los indicadores y comprueba que una carga CSV con una fila inválida no
+     guarda nada.
+
+  Cada corrida deja una postulación rechazada de un perfil eliminado, que cuenta en los indicadores.
+  Para volver a los datos iniciales: `docker compose down -v` y `docker compose up`.
+}

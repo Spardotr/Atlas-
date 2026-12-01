@@ -1,0 +1,30 @@
+meta {
+  name: Un campo obligatorio vacío no se guarda (HU-17)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/calls/{{callId}}/applications
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "full_name": "",
+    "program": "Ingeniería de Sistemas y Computación",
+    "semester": 5,
+    "availability": "Entre 5 y 10 h por semana",
+    "motivation": "Quiero aprender sobre robots móviles."
+  }
+}
+
+tests {
+  test("responde 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+  test("indica el campo", function () {
+    expect(res.getBody().field).to.equal("full_name");
+  });
+}

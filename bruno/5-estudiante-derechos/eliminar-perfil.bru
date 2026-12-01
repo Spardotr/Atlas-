@@ -1,0 +1,20 @@
+meta {
+  name: Eliminar el perfil (HU-35)
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/me
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("explica qué se conserva como registro legal", function () {
+    expect(res.getBody().message).to.include("autorizaciones");
+  });
+}

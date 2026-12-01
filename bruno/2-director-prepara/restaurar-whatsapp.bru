@@ -1,0 +1,32 @@
+meta {
+  name: Restaurar el WhatsApp
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/seedbeds/{{seedbedId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "whatsapp": null,
+    "whatsapp_public": false
+  }
+}
+
+script:pre-request {
+  req.setBody(JSON.parse(bru.getVar("originalWhatsapp")));
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  Deja el WhatsApp como estaba antes de la solicitud anterior.
+}

@@ -1,0 +1,20 @@
+meta {
+  name: Opciones de ingreso
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/auth/options
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("el ingreso de desarrollo está activo (la colección lo necesita)", function () {
+    expect(res.getBody().dev_login).to.equal(true);
+  });
+}

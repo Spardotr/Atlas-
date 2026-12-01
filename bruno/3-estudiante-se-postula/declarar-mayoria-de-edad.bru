@@ -1,0 +1,20 @@
+meta {
+  name: Declarar la mayoría de edad (HU-15)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/me/adult-declaration
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("queda registrada con fecha y hora", function () {
+    expect(res.getBody().adult_declared_at).to.be.a("string");
+  });
+}

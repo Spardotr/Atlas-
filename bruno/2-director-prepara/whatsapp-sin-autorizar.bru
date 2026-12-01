@@ -1,0 +1,31 @@
+meta {
+  name: Un WhatsApp sin autorizar no se publica (HU-30)
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/seedbeds/{{seedbedId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "whatsapp": "300 000 0000",
+    "whatsapp_public": false
+  }
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("el cambio se guarda y actualiza la fecha", function () {
+    expect(res.getBody().contact_settings.whatsapp).to.equal("300 000 0000");
+    expect(new Date(res.getBody().updated_at) > new Date(bru.getVar("updatedAt"))).to.equal(true);
+  });
+  test("sin «Autorizo publicar este dato» no aparece en la ficha pública", function () {
+    expect(res.getBody().contact.whatsapp).to.equal(null);
+  });
+}

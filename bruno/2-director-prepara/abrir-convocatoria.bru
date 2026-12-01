@@ -1,0 +1,36 @@
+meta {
+  name: Abrir convocatoria (HU-32)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/seedbeds/{{seedbedId}}/calls
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "closes_on": "{{closesOn}}",
+    "seats": 5
+  }
+}
+
+script:pre-request {
+  const closes = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  bru.setVar("closesOn", closes.toISOString().slice(0, 10));
+}
+
+tests {
+  test("abre una convocatoria o ya había una abierta", function () {
+    expect([201, 409]).to.include(res.getStatus());
+    if (res.getStatus() === 409) {
+      expect(res.getBody().code).to.equal("call_already_open");
+    }
+  });
+}
+
+docs {
+  Si el semillero ya tiene una convocatoria abierta, responde 409 `call_already_open` y la colección sigue con esa.
+}

@@ -1,0 +1,35 @@
+meta {
+  name: Aceptar la autorización de datos (HU-16)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/me/consents
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "purpose": "application",
+    "notice_version": "v1.0"
+  }
+}
+
+script:post-response {
+  bru.setVar("consentId", res.getBody().id);
+}
+
+tests {
+  test("responde 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+  test("guarda finalidad, versión del aviso y fecha", function () {
+    const body = res.getBody();
+    expect(body.purpose).to.equal("application");
+    expect(body.notice_version).to.equal("v1.0");
+    expect(body.granted_at).to.be.a("string");
+    expect(body.status).to.equal("valid");
+  });
+}

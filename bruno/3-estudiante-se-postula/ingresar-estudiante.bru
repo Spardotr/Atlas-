@@ -1,0 +1,34 @@
+meta {
+  name: Ingresar como estudiante nuevo (HU-08)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/auth/dev-login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{studentEmail}}"
+  }
+}
+
+script:pre-request {
+  bru.setVar("studentEmail", `bruno.${Date.now()}@unal.edu.co`);
+}
+
+tests {
+  test("inicia la sesión", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("entra con el rol student", function () {
+    expect(res.getBody().role).to.equal("student");
+  });
+  test("el perfil se identifica por el correo institucional", function () {
+    expect(res.getBody().email).to.equal(bru.getVar("studentEmail"));
+    expect(res.getBody().adult_declared_at).to.equal(null);
+  });
+}

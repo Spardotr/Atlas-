@@ -1,0 +1,24 @@
+meta {
+  name: Una postulación no se decide dos veces
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/applications/{{applicationId}}/decision
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "decision": "accepted"
+  }
+}
+
+tests {
+  test("responde 409", function () {
+    expect(res.getStatus()).to.equal(409);
+    expect(res.getBody().code).to.equal("not_pending");
+  });
+}

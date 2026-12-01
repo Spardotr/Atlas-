@@ -1,0 +1,32 @@
+meta {
+  name: Una fila inválida no guarda ninguna ficha (TH-01)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/admin/seedbeds/import
+  body: text
+  auth: none
+}
+
+headers {
+  Content-Type: text/csv
+}
+
+body:text {
+  name,area,research_group,director_email
+  Semillero de Prueba Bruno,Ciencia de datos,Grupo de Prueba,director.prueba@unal.edu.co
+  Semillero Sin Correo,Ciencia de datos,Grupo de Prueba,correo-invalido
+}
+
+tests {
+  test("responde 422", function () {
+    expect(res.getStatus()).to.equal(422);
+    expect(res.getBody().code).to.equal("invalid_csv");
+  });
+  test("indica la línea y el campo", function () {
+    expect(res.getBody().details[0].line).to.equal(3);
+    expect(res.getBody().details[0].field).to.equal("director_email");
+  });
+}

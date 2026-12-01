@@ -1,0 +1,30 @@
+meta {
+  name: Catálogo sin sesión (HU-01)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/seedbeds?page=1
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("pagina de a 20", function () {
+    const body = res.getBody();
+    expect(body.page).to.equal(1);
+    expect(body.page_size).to.equal(20);
+    expect(body.items.length).to.be.within(1, 20);
+  });
+  test("cada tarjeta trae nombre, área y estado de convocatoria", function () {
+    for (const item of res.getBody().items) {
+      expect(item.name).to.be.a("string");
+      expect(item.area).to.be.a("string");
+      expect(item).to.have.property("call");
+    }
+  });
+}

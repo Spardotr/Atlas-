@@ -1,0 +1,26 @@
+meta {
+  name: Indicadores (HU-24, HU-25, HU-26)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/metrics
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("compara cada indicador con su meta", function () {
+    const body = res.getBody();
+    expect(body.application_growth.goal_pct).to.equal(30);
+    expect(body.verified_records.goal_pct).to.equal(85);
+    expect(body.authorized_applications.goal_pct).to.equal(100);
+  });
+  test("solo cifras: ningún correo", function () {
+    expect(JSON.stringify(res.getBody())).to.not.include("@");
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Ver mis postulaciones (HU-21)
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/me/applications
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("aparece la postulación enviada", function () {
+    const mine = res.getBody().items.find((item) => item.id === bru.getVar("applicationId"));
+    expect(mine.status).to.equal("submitted");
+  });
+}

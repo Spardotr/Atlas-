@@ -1,0 +1,23 @@
+meta {
+  name: Bandeja de postulaciones (HU-19)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/seedbeds/{{seedbedId}}/applications
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("ve solo los datos del formulario", function () {
+    const item = res.getBody().items.find((entry) => entry.id === bru.getVar("applicationId"));
+    expect(Object.keys(item.form).sort()).to.eql(["availability", "full_name", "motivation", "program", "semester"]);
+    expect(item.form.full_name).to.equal("Estudiante de Prueba Bruno");
+    expect(JSON.stringify(item)).to.not.include(bru.getVar("studentEmail"));
+  });
+}

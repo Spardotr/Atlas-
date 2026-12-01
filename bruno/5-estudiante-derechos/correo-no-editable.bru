@@ -1,0 +1,27 @@
+meta {
+  name: El correo institucional no se edita (HU-34)
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/me/data
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "otro.correo@unal.edu.co"
+  }
+}
+
+tests {
+  test("responde 422", function () {
+    expect(res.getStatus()).to.equal(422);
+    expect(res.getBody().code).to.equal("read_only");
+  });
+  test("indica el campo", function () {
+    expect(res.getBody().field).to.equal("email");
+  });
+}

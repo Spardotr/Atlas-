@@ -1,0 +1,21 @@
+meta {
+  name: Revocar la autorización (HU-36)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/me/consents/{{consentId}}/revocation
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("queda revocada con fecha y hora", function () {
+    expect(res.getBody().consent.status).to.equal("revoked");
+    expect(res.getBody().consent.revoked_at).to.be.a("string");
+  });
+}

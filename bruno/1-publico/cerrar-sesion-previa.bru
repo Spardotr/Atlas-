@@ -1,0 +1,21 @@
+meta {
+  name: Cerrar una sesión previa
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/auth/logout
+  body: none
+  auth: none
+}
+
+tests {
+  test("empieza sin sesión", function () {
+    expect([204, 401]).to.include(res.getStatus());
+  });
+}
+
+docs {
+  Si quedó una sesión de una corrida anterior en la app de Bruno, la cierra. Sin sesión responde 401.
+}

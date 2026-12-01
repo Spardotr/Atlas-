@@ -1,0 +1,23 @@
+meta {
+  name: Otro director no edita la ficha (HU-30)
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/seedbeds/{{seedbedId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "requirements": "Cambio no autorizado"
+  }
+}
+
+tests {
+  test("responde 403", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+}

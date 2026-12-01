@@ -1,0 +1,41 @@
+meta {
+  name: Enviar la postulación (HU-17)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/calls/{{callId}}/applications
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "full_name": "Estudiante de Prueba Bruno",
+    "program": "Ingeniería de Sistemas y Computación",
+    "semester": 5,
+    "availability": "Entre 5 y 10 h por semana",
+    "motivation": "Quiero aprender sobre robots móviles."
+  }
+}
+
+script:post-response {
+  bru.setVar("applicationId", res.getBody().id);
+  bru.setVar("applicationNumber", res.getBody().number);
+}
+
+tests {
+  test("responde 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+  test("responde «Postulación enviada» con un número", function () {
+    expect(res.getBody().message).to.equal("Postulación enviada");
+    expect(res.getBody().number).to.match(/^ATL-\d{4}-\d{4}$/);
+    expect(res.getBody().status).to.equal("submitted");
+  });
+}
+
+docs {
+  Encola el correo al director (HU-18).
+}

@@ -1,0 +1,17 @@
+meta {
+  name: Otro director no abre la postulación (HU-19)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/applications/{{applicationId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 403", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+}

@@ -1,0 +1,26 @@
+meta {
+  name: Ingresar como Vicedecanatura
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/auth/dev-login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{viceDeanEmail}}"
+  }
+}
+
+tests {
+  test("inicia la sesión", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("entra con el rol vice_dean", function () {
+    expect(res.getBody().role).to.equal("vice_dean");
+  });
+}

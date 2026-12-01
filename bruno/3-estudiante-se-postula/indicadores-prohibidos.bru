@@ -1,0 +1,18 @@
+meta {
+  name: Un estudiante no ve los indicadores
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/metrics
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 403", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody().code).to.equal("permission_denied");
+  });
+}

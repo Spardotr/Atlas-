@@ -1,0 +1,21 @@
+meta {
+  name: Detalle de la postulación (HU-19)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/applications/{{applicationId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("sigue pendiente: nada se decide solo", function () {
+    expect(res.getBody().status).to.equal("submitted");
+    expect(res.getBody().decided_at).to.equal(null);
+  });
+}

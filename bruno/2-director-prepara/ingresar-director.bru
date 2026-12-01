@@ -1,0 +1,30 @@
+meta {
+  name: Ingresar como director (HU-09)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/auth/dev-login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{directorEmail}}"
+  }
+}
+
+tests {
+  test("inicia la sesión", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("entra con el rol director", function () {
+    expect(res.getBody().role).to.equal("director");
+  });
+  test("GET /me trae su semillero", function () {
+    const ids = res.getBody().seedbeds.map((seedbed) => seedbed.id);
+    expect(ids).to.include(bru.getVar("seedbedId"));
+  });
+}

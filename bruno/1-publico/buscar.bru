@@ -1,0 +1,37 @@
+meta {
+  name: Buscar sin tildes ni mayúsculas (HU-02)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/seedbeds?q=ROBOTICA
+  body: none
+  auth: none
+}
+
+script:post-response {
+  const director = bru.getEnvVar("directorEmail");
+  const mine = res.getBody().items.find((item) => item.director.email === director);
+  if (mine) {
+    bru.setVar("seedbedId", mine.id);
+    bru.setVar("seedbedName", mine.name);
+  }
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  const normalize = (text) => (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  test("cada resultado dice «robótica» en el nombre, la descripción o una línea", function () {
+    expect(res.getBody().total).to.be.above(0);
+    for (const item of res.getBody().items) {
+      const text = normalize([item.name, item.presentation].concat(item.research_lines).join(" "));
+      expect(text).to.include("robotica");
+    }
+  });
+  test("encuentra el semillero del director de demostración", function () {
+    expect(bru.getVar("seedbedId")).to.be.a("string");
+  });
+}

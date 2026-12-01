@@ -1,0 +1,20 @@
+meta {
+  name: La fila válida tampoco se guardó (TH-01)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/seedbeds?q=Semillero de Prueba Bruno
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("no hay fichas de esa carga", function () {
+    expect(res.getBody().total).to.equal(0);
+  });
+}

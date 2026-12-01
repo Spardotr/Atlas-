@@ -1,0 +1,31 @@
+meta {
+  name: Ficha completa (HU-04)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/seedbeds/{{seedbedId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("trae los 7 campos de la ficha", function () {
+    const body = res.getBody();
+    for (const field of ["name", "presentation", "research_lines", "director", "requirements", "call"]) {
+      expect(body).to.have.property(field);
+    }
+    expect(body.director.email).to.equal(bru.getEnvVar("directorEmail"));
+  });
+  test("dice si está verificada o precargada y cuándo se actualizó", function () {
+    expect(["preloaded", "verified"]).to.include(res.getBody().record_status);
+    expect(res.getBody().updated_at).to.be.a("string");
+  });
+  test("sin sesión no ve la configuración de contacto del director", function () {
+    expect(res.getBody()).to.not.have.property("contact_settings");
+  });
+}

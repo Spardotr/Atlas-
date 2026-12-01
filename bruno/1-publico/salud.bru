@@ -1,0 +1,20 @@
+meta {
+  name: Salud
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("la base de datos responde", function () {
+    expect(res.getBody().database).to.equal("ok");
+  });
+}

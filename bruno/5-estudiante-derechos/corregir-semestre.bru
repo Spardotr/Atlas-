@@ -1,0 +1,26 @@
+meta {
+  name: Corregir el semestre (HU-34)
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/me/data
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "semester": 7
+  }
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("el dato queda corregido", function () {
+    expect(res.getBody().profile.semester).to.equal(7);
+  });
+}

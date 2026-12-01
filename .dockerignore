@@ -1,0 +1,12 @@
+# Build context of the frontend image (root Dockerfile). The backend has its own image.
+.git
+.vercel
+backend
+docs
+dist
+node_modules
+*.pdf
+*.xlsx
+.env
+.env.*
+!.env.api

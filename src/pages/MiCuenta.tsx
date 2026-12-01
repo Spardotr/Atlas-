@@ -25,7 +25,7 @@ export default function MiCuenta() {
   const [params, setParams] = useSearchParams()
   const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'datos') as Tab
   const navigate = useNavigate()
-  const { sesion, perfil, postulaciones, semilleros, autorizaciones, actualizarPerfil, revocar, retirarPostulacion, eliminarPerfil } = useStore()
+  const { sesion, perfil, postulaciones, semilleros, autorizaciones, actualizarPerfil, revocar, retirarPostulacion, eliminarPerfil, modo } = useStore()
 
   const [editando, setEditando] = useState(false)
   const [form, setForm] = useState({ nombre: '', programa: '', semestre: '' })
@@ -175,7 +175,8 @@ export default function MiCuenta() {
                     </div>
                     <div className="flex items-center gap-3">
                       <BadgeEstado e={p.estado} />
-                      {p.estado === 'Enviada' && <button className="btn-outline" onClick={() => setRetirando(p.id)}>Retirar postulación</button>}
+                      {/* Retirar una postulación no es parte del MVP: solo existe en el prototipo. */}
+                      {modo === 'mock' && p.estado === 'Enviada' && <button className="btn-outline" onClick={() => setRetirando(p.id)}>Retirar postulación</button>}
                     </div>
                   </li>
                 )

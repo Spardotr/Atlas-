@@ -19,26 +19,61 @@ function Progreso({ valor, meta, rojo }: { valor: number; meta: number; rojo?: b
   )
 }
 
-export default function Tablero() {
-  const { postulaciones, semilleros } = useStore()
-
+/** Cifras del tablero. Con datos reales vienen agregadas de GET /metrics; en el prototipo se calculan en memoria. */
+function useIndicadores() {
+  const { postulaciones, semilleros, metricas } = useStore()
+  const viejas = semilleros.filter((s) => diasDesde(s.actualizadoEn) > 182).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+  if (metricas) {
+    const { crecimiento: c, fichas: f, autorizacion: a } = metricas
+    return {
+      periodoActual: c.periodoActual,
+      periodoAnterior: c.periodoAnterior,
+      actual: c.actual,
+      anterior: c.anterior,
+      variacion: c.variacion ?? 0,
+      bajoMeta: c.bajoMeta ?? false,
+      verificadas: f.verificadas,
+      totalFichas: f.total,
+      pctVerif: f.porcentaje ?? 0,
+      cantidadViejas: f.desactualizadas,
+      viejas,
+      totalAut: a.total,
+      sinAut: a.sinAutorizacion,
+      pctAut: a.porcentaje ?? 100,
+    }
+  }
   const actual = postulaciones.filter((p) => p.periodo === PERIODO_ACTUAL).length
   const anterior = postulaciones.filter((p) => p.periodo === PERIODO_ANTERIOR).length
   const variacion = anterior > 0 ? ((actual - anterior) / anterior) * 100 : 0
-  const bajoMeta = variacion < META_CRECIMIENTO
-
   const verificadas = semilleros.filter((s) => s.estadoFicha === 'Verificada').length
-  const pctVerif = semilleros.length ? (verificadas / semilleros.length) * 100 : 0
-  const viejas = semilleros.filter((s) => diasDesde(s.actualizadoEn) > 182).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-
   const delActual = postulaciones.filter((p) => p.periodo === PERIODO_ACTUAL)
   const sinAut = delActual.filter((p) => p.autorizacionId === null).length
-  const pctAut = delActual.length ? ((delActual.length - sinAut) / delActual.length) * 100 : 100
+  return {
+    periodoActual: PERIODO_ACTUAL as string,
+    periodoAnterior: PERIODO_ANTERIOR as string,
+    actual,
+    anterior,
+    variacion,
+    bajoMeta: variacion < META_CRECIMIENTO,
+    verificadas,
+    totalFichas: semilleros.length,
+    pctVerif: semilleros.length ? (verificadas / semilleros.length) * 100 : 0,
+    cantidadViejas: viejas.length,
+    viejas,
+    totalAut: delActual.length,
+    sinAut,
+    pctAut: delActual.length ? ((delActual.length - sinAut) / delActual.length) * 100 : 100,
+  }
+}
+
+export default function Tablero() {
+  const k = useIndicadores()
+  const { actual, anterior, variacion, bajoMeta, verificadas, pctVerif, viejas, sinAut, pctAut } = k
   const autRoja = pctAut < META_AUTORIZACION
 
   const datos = [
-    { periodo: `Semestre anterior (${PERIODO_ANTERIOR})`, total: anterior },
-    { periodo: `Semestre actual (${PERIODO_ACTUAL})`, total: actual },
+    { periodo: `Semestre anterior (${k.periodoAnterior})`, total: anterior },
+    { periodo: `Semestre actual (${k.periodoActual})`, total: actual },
   ]
   const corte = fmtFecha(hoyISO())
 
@@ -79,9 +114,9 @@ export default function Tablero() {
           <h2 id="k2" className="section-title mb-1">Fichas verificadas por su director<HU id="HU-25" /></h2>
           <p className="text-xs text-unal-gris-oscuro">Datos al {corte} · Meta: {META_VERIFICADAS} %</p>
           <p className="mt-3 text-4xl font-bold" data-testid="pct-verificadas">{pctVerif.toFixed(0)} %</p>
-          <p className="text-sm">{verificadas} de {semilleros.length} fichas verificadas</p>
+          <p className="text-sm">{verificadas} de {k.totalFichas} fichas verificadas</p>
           <Progreso valor={pctVerif} meta={META_VERIFICADAS} rojo={pctVerif < META_VERIFICADAS} />
-          <p className="mt-4 text-sm font-semibold" data-testid="viejas">{viejas.length} fichas llevan más de 6 meses sin actualizar</p>
+          <p className="mt-4 text-sm font-semibold" data-testid="viejas">{k.cantidadViejas} fichas llevan más de 6 meses sin actualizar</p>
           <ul className="mt-2 max-h-32 space-y-1 overflow-auto text-sm">
             {viejas.map((s) => (
               <li key={s.id}><Link to={`/semilleros/${s.id}`} className="text-unal-verde-oscuro underline">{s.nombre}</Link></li>
@@ -93,7 +128,7 @@ export default function Tablero() {
           <h2 id="k3" className="section-title mb-1">Postulaciones con autorización registrada<HU id="HU-26" /></h2>
           <p className="text-xs text-unal-gris-oscuro">Datos al {corte} · Meta: {META_AUTORIZACION} %</p>
           <p className={`mt-3 text-4xl font-bold ${autRoja ? 'text-unal-rojo' : 'text-unal-verde-oscuro'}`} data-testid="pct-autorizacion">{pctAut.toFixed(0)} %</p>
-          <p className="text-sm">{delActual.length - sinAut} de {delActual.length} postulaciones del semestre actual</p>
+          <p className="text-sm">{k.totalAut - sinAut} de {k.totalAut} postulaciones del semestre actual</p>
           <Progreso valor={pctAut} meta={META_AUTORIZACION} rojo={autRoja} />
           {autRoja ? (
             <p className="mt-4 rounded bg-unal-rojo p-3 text-sm font-semibold text-white" role="alert" data-testid="casos-sin-aut">

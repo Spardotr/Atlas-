@@ -24,7 +24,7 @@ export default function Ficha() {
   const { id } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
-  const { semilleros, role, sesion } = useStore()
+  const { semilleros, role, sesion, modo } = useStore()
   const s = semilleros.find((x) => x.id === id)
 
   if (!s) return <NoPermiso mensaje="No encontramos este semillero" />
@@ -88,7 +88,7 @@ export default function Ficha() {
                 </span>
               )}
             </Dato>
-            <Dato etiqueta="Página web">
+            {modo === 'mock' && <Dato etiqueta="Página web">
               {s.sitioWeb ? (
                 <a className="break-all font-semibold text-unal-verde-oscuro underline" href={s.sitioWeb} target="_blank" rel="noopener noreferrer">
                   {s.sitioWeb.replace(/^https?:\/\//, '').replace(/\/$/, '')}
@@ -97,7 +97,7 @@ export default function Ficha() {
               ) : (
                 <span className="italic text-unal-gris-oscuro">Este semillero no tiene página web registrada</span>
               )}
-            </Dato>
+            </Dato>}
             <Dato etiqueta="Estado de convocatoria"><BadgeConvocatoria s={s} /></Dato>
           </dl>
 

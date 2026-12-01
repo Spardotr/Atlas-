@@ -39,11 +39,11 @@ export default function Evaluacion() {
   const navigate = useNavigate()
   const { sesion, loginAs, logout } = useStore()
 
-  const abrir = (cuenta: Cuenta, ruta: string) => {
+  const abrir = async (cuenta: Cuenta, ruta: string) => {
     if (cuenta === 'visitante') {
       if (sesion) logout()
     } else if (sesion?.correo !== CORREO[cuenta]) {
-      loginAs(CORREO[cuenta])
+      await loginAs(CORREO[cuenta])
     }
     navigate(ruta)
   }

@@ -13,13 +13,16 @@ const CUENTAS = [
 ]
 
 export default function DemoPanel() {
-  const { sesion, loginAs, logout, correos, showHU, setShowHU, resetear, semilleros } = useStore()
+  const { sesion, loginAs, logout, correos, showHU, setShowHU, resetear, semilleros, modo, opcionesLogin } = useStore()
   const [abierto, setAbierto] = useState(false)
   const [tab, setTab] = useState<'cuentas' | 'correos'>('cuentas')
   const navigate = useNavigate()
 
-  const entrar = (correo: string) => {
-    const r = loginAs(correo)
+  // Con datos reales, el panel solo existe donde el backend permite entrar sin Google (desarrollo local).
+  if (modo === 'api' && !opcionesLogin.devLogin) return null
+
+  const entrar = async (correo: string) => {
+    const r = await loginAs(correo)
     if (r.ok) {
       navigate(r.role === 'director' ? '/director' : r.role === 'vicedecanatura' ? '/vicedecanatura/tablero' : '/')
     }
@@ -46,7 +49,7 @@ export default function DemoPanel() {
           <div className="mb-3 flex gap-1 border-b">
             {(['cuentas', 'correos'] as const).map((t) => (
               <button key={t} onClick={() => setTab(t)} className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wide ${tab === t ? 'border-b-2 border-unal-verde-oscuro' : 'text-unal-gris-oscuro'}`}>
-                {t === 'cuentas' ? 'Cuentas y opciones' : `Correos simulados (${correos.length})`}
+                {t === 'cuentas' ? 'Cuentas y opciones' : modo === 'api' ? 'Correos' : `Correos simulados (${correos.length})`}
               </button>
             ))}
           </div>
@@ -84,13 +87,29 @@ export default function DemoPanel() {
                   </Link>
                 )}
               </div>
-              <button onClick={() => { resetear(); navigate('/') }} className="btn-outline w-full">
-                <RotateCcw size={14} /> Reiniciar datos
-              </button>
+              {modo === 'mock' ? (
+                <button onClick={() => { resetear(); navigate('/') }} className="btn-outline w-full">
+                  <RotateCcw size={14} /> Reiniciar datos
+                </button>
+              ) : (
+                <p className="text-xs text-unal-gris-oscuro">
+                  Datos de demostración en PostgreSQL. Para reiniciarlos: <code>docker compose down -v</code> y <code>python -m seeds.demo</code>.
+                </p>
+              )}
             </div>
           )}
 
-          {tab === 'correos' && (
+          {tab === 'correos' && modo === 'api' && (
+            <p className="text-sm">
+              Los correos salen por SMTP desde la bandeja de salida. En desarrollo local llegan a Mailpit:{' '}
+              <a href="http://localhost:8025" target="_blank" rel="noopener noreferrer" className="font-semibold text-unal-verde-oscuro underline">
+                abrir Mailpit<span className="sr-only"> (se abre en una pestaña nueva)</span>
+              </a>
+              .
+            </p>
+          )}
+
+          {tab === 'correos' && modo === 'mock' && (
             <div className="text-sm">
               {correos.length === 0 && <p className="text-xs text-unal-gris-oscuro">Aún no hay correos. Se generan al enviar una postulación o tomar una decisión.</p>}
               <ul className="space-y-2">

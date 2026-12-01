@@ -22,11 +22,25 @@ export default function Ingresar() {
   const [params] = useSearchParams()
   const next = destinoSeguro(params.get('next'))
   const navigate = useNavigate()
-  const { privacidadOk, aceptarPrivacidad, loginAs, sesion } = useStore()
+  const { privacidadOk, aceptarPrivacidad, loginAs, sesion, modo, opcionesLogin } = useStore()
   const [selector, setSelector] = useState(false)
   const [otro, setOtro] = useState('')
   const [rechazo, setRechazo] = useState(false)
+  const [falloGoogle, setFalloGoogle] = useState(false)
   const [errorOtro, setErrorOtro] = useState('')
+  // Con datos reales: Google si está configurado; cuentas de demostración solo en desarrollo local.
+  const conGoogle = modo === 'api' && opcionesLogin.google
+  const conDemo = modo === 'mock' || opcionesLogin.devLogin
+
+  // Al volver de Google con error, el aviso ya se aceptó: se muestra directamente el paso 2 con el motivo.
+  const errorRetorno = params.get('error')
+  useEffect(() => {
+    if (!errorRetorno) return
+    aceptarPrivacidad()
+    if (errorRetorno === 'domain') setRechazo(true)
+    else setFalloGoogle(true)
+    // Solo depende del parámetro: aceptarPrivacidad es una función nueva en cada render del modo simulado.
+  }, [errorRetorno])
 
   useEffect(() => {
     if (sesion) {
@@ -38,8 +52,12 @@ export default function Ingresar() {
     }
   }, [sesion, next, navigate])
 
-  const elegir = (correo: string) => {
-    const r = loginAs(correo)
+  const entrarConGoogle = () => {
+    window.location.assign(`/api/v1/auth/login?next=${encodeURIComponent(next)}`)
+  }
+
+  const elegir = async (correo: string) => {
+    const r = await loginAs(correo)
     if (!r.ok && r.error === 'vacio') {
       setErrorOtro('Escribe tu correo institucional, por ejemplo nombre@unal.edu.co') // el diálogo sigue abierto
       return
@@ -79,21 +97,44 @@ export default function Ingresar() {
         <section className="card" aria-labelledby="cuenta">
           <h2 id="cuenta" className="section-title mb-3">Cuenta institucional</h2>
           <p className="mb-4 text-sm">Usa tu correo <strong>@unal.edu.co</strong> para continuar. Atlas no almacena contraseñas.</p>
+          {falloGoogle && (
+            <div className="mb-4">
+              <Alerta tono="error">No pudimos completar el inicio de sesión con Google. Intenta de nuevo.</Alerta>
+            </div>
+          )}
+          {modo === 'api' && !conGoogle && !conDemo && (
+            <div className="mb-4">
+              <Alerta tono="error">El inicio de sesión no está disponible en este momento.</Alerta>
+            </div>
+          )}
           {rechazo && (
             <div className="mb-4">
               <Alerta tono="error">
                 <p className="font-semibold">Solo puedes entrar con tu correo @unal.edu.co</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button className="btn-outline" onClick={() => { setRechazo(false); setSelector(true) }}>Intentar con otra cuenta</button>
+                  <button className="btn-outline" onClick={() => { setRechazo(false); if (conGoogle) entrarConGoogle(); else setSelector(true) }}>Intentar con otra cuenta</button>
                   <Link to="/" className="btn-outline">Volver al catálogo</Link>
                 </div>
               </Alerta>
             </div>
           )}
-          <button onClick={() => { setSelector(true); setErrorOtro('') }} className="btn-outline w-full justify-center py-3 text-base">
+          <button
+            onClick={() => {
+              if (conGoogle) return entrarConGoogle()
+              setSelector(true)
+              setErrorOtro('')
+            }}
+            disabled={!conGoogle && !conDemo}
+            className="btn-outline w-full justify-center py-3 text-base"
+          >
             <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden><path fill="#4285F4" d="M45 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2 5-4.3 6.5v5.4h7c4.1-3.8 6.5-9.4 6.5-15.9z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7-5.4c-2 1.3-4.5 2.1-7.5 2.1-5.8 0-10.7-3.9-12.4-9.2H4.3v5.6C7.9 41.1 15.4 46 24 46z"/><path fill="#FBBC05" d="M11.6 28.2c-.4-1.3-.7-2.7-.7-4.2s.3-2.9.7-4.2v-5.6H4.3C2.8 17.2 2 20.5 2 24s.8 6.8 2.3 9.8l7.3-5.6z"/><path fill="#EA4335" d="M24 10.6c3.3 0 6.2 1.1 8.5 3.3l6.4-6.4C34.9 4.1 29.9 2 24 2 15.4 2 7.9 6.9 4.3 14.2l7.3 5.6C13.3 14.5 18.2 10.6 24 10.6z"/></svg>
             Iniciar sesión con Google (@unal.edu.co)
           </button>
+          {conGoogle && conDemo && (
+            <button onClick={() => setSelector(true)} className="mt-3 text-sm font-semibold text-unal-verde-oscuro underline">
+              Usar una cuenta de demostración
+            </button>
+          )}
         </section>
       )}
 

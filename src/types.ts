@@ -36,6 +36,7 @@ export interface Contacto {
 }
 
 export interface Convocatoria {
+  id?: string // solo con datos reales: identificador de la convocatoria en el backend
   abierta: boolean
   cierre: string // ISO yyyy-mm-dd; se cierra sola a las 23:59 de ese día
   cupos: number
@@ -112,6 +113,21 @@ export interface Sesion {
   nombre: string
   role: Exclude<Role, 'visitante'>
   semilleroId?: string
+}
+
+/** Indicadores agregados de GET /metrics (HU-24, HU-25, HU-26). Sin nombres ni correos. */
+export interface Metricas {
+  crecimiento: {
+    periodoActual: string
+    periodoAnterior: string
+    actual: number
+    anterior: number
+    variacion: number | null
+    bajoMeta: boolean | null
+    meta: number
+  }
+  fichas: { total: number; verificadas: number; porcentaje: number | null; meta: number; desactualizadas: number }
+  autorizacion: { periodo: string; total: number; autorizadas: number; porcentaje: number | null; meta: number; sinAutorizacion: number; alerta: boolean }
 }
 
 export interface AccesoBitacora {

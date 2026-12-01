@@ -11,7 +11,7 @@ import type { Semillero } from '../types'
 const CORREO_VICE = 'vicedecanatura.demo@unal.edu.co'
 
 function FormularioFicha({ s }: { s: Semillero }) {
-  const { actualizarSemillero } = useStore()
+  const { actualizarSemillero, modo } = useStore()
   const [f, setF] = useState({
     descripcion: s.descripcion,
     linea: s.linea,
@@ -101,7 +101,11 @@ function FormularioFicha({ s }: { s: Semillero }) {
       <Campo label="Descripción" htmlFor="e-desc"><textarea id="e-desc" rows={4} className="input" value={f.descripcion} onChange={(e) => setF({ ...f, descripcion: e.target.value })} /></Campo>
       <Campo label="Línea de investigación" htmlFor="e-linea"><input id="e-linea" className="input" value={f.linea} onChange={(e) => setF({ ...f, linea: e.target.value })} /></Campo>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo label="Director" htmlFor="e-dir"><input id="e-dir" className="input" value={f.directorNombre} onChange={(e) => setF({ ...f, directorNombre: e.target.value })} /></Campo>
+        {modo === 'api' ? (
+          <Campo label="Director" htmlFor="e-dir" hint="Viene de la carga institucional; para corregirlo escribe a la Vicedecanatura."><input id="e-dir" value={f.directorNombre} readOnly className="input bg-gray-100" /></Campo>
+        ) : (
+          <Campo label="Director" htmlFor="e-dir"><input id="e-dir" className="input" value={f.directorNombre} onChange={(e) => setF({ ...f, directorNombre: e.target.value })} /></Campo>
+        )}
         <Campo label="Correo del director" htmlFor="e-cor" hint="No editable: identifica tu cuenta."><input id="e-cor" value={s.director.correo} readOnly className="input bg-gray-100" /></Campo>
       </div>
       <Campo label="Requisitos" htmlFor="e-req"><textarea id="e-req" rows={3} className="input" value={f.requisitos} onChange={(e) => setF({ ...f, requisitos: e.target.value })} /></Campo>
@@ -109,7 +113,7 @@ function FormularioFicha({ s }: { s: Semillero }) {
         <div className="flex items-center gap-3 text-sm"><BadgeConvocatoria s={s} /><Link to="/director/convocatoria" className="font-semibold text-unal-verde-oscuro underline">Administrar convocatoria</Link></div>
       </Campo>
 
-      <fieldset className="rounded border p-4">
+      {modo === 'mock' && <fieldset className="rounded border p-4">
         <legend className="px-1 text-lg font-semibold">Identidad y página web (opcional)</legend>
         <div className="space-y-4">
           <Campo label="Página web del semillero" htmlFor="e-web" error={errores.sitioWeb} hint="Si el semillero tiene sitio propio, escribe su dirección. Ej.: https://mi-semillero.unal.edu.co">
@@ -129,7 +133,7 @@ function FormularioFicha({ s }: { s: Semillero }) {
             </div>
           </Campo>
         </div>
-      </fieldset>
+      </fieldset>}
 
       <fieldset className="rounded border p-4">
         <legend className="px-1 text-lg font-semibold">Contacto opcional</legend>

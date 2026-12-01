@@ -88,10 +88,10 @@ export default function Postular() {
     return Object.keys(e).length === 0
   }
 
-  const enviar = (ev: React.FormEvent) => {
+  const enviar = async (ev: React.FormEvent) => {
     ev.preventDefault()
     if (!validar()) return
-    const p = enviarPostulacion(s.id, form)
+    const p = await enviarPostulacion(s.id, form)
     if (p) {
       permitirSalida()
       navigate(`/postulacion/${p.numero}`)

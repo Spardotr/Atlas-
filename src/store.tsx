@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import {
   VERSION_AVISO,
   VICEDECANATURA_CORREO,
@@ -14,54 +14,19 @@ import {
 } from './types'
 import { makePostulaciones, makeSemilleros } from './data/seed'
 import { hoyISO, nombreDesdeCorreo, uid } from './lib/utils'
+import { StoreContext as Ctx, type Store, type Toast } from './storeContext'
+import { ApiStoreProvider } from './api/ApiStore'
 
-export interface DatosPostulacion {
-  nombre: string
-  programa: string
-  semestre: string
-  disponibilidad: string
-  mensaje: string
+export { useStore } from './storeContext'
+export type { DatosPostulacion, Store, Toast } from './storeContext'
+
+/** Datos reales (API) solo cuando el build lo pide: `npm run dev:api` o `npm run build:api` (Railway). */
+export const MODO_DATOS: 'mock' | 'api' = import.meta.env.VITE_DATA_SOURCE === 'api' ? 'api' : 'mock'
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  return MODO_DATOS === 'api' ? <ApiStoreProvider>{children}</ApiStoreProvider> : <MockStoreProvider>{children}</MockStoreProvider>
 }
 
-export interface Toast {
-  id: string
-  texto: string
-}
-
-export interface Store {
-  role: Role
-  sesion: Sesion | null
-  perfil: Perfil | null
-  semilleros: Semillero[]
-  postulaciones: Postulacion[]
-  autorizaciones: Autorizacion[]
-  correos: CorreoSimulado[]
-  bitacora: AccesoBitacora[]
-  toasts: Toast[]
-  showHU: boolean
-  setShowHU: (v: boolean) => void
-  privacidadOk: boolean
-  aceptarPrivacidad: () => void
-  toast: (texto: string) => void
-  loginAs: (correo: string) => { ok: boolean; error?: 'dominio' | 'vacio'; role?: Role }
-  logout: () => void
-  declararMayorEdad: () => void
-  autorizar: (finalidad: FinalidadAut) => Autorizacion | null
-  autorizacionVigente: (finalidad: FinalidadAut) => Autorizacion | undefined
-  revocar: (autId: string) => void
-  enviarPostulacion: (semilleroId: string, datos: DatosPostulacion) => Postulacion | null
-  abrirPostulacion: (id: string) => void
-  decidir: (id: string, estado: 'Aceptada' | 'Rechazada') => void
-  retirarPostulacion: (id: string) => void
-  actualizarSemillero: (id: string, patch: Partial<Semillero>) => void
-  actualizarConvocatoria: (id: string, patch: Partial<Semillero['convocatoria']>) => void
-  reclamarFicha: (id: string) => void
-  actualizarPerfil: (patch: Partial<Pick<Perfil, 'nombre' | 'programa' | 'semestre'>>) => void
-  eliminarPerfil: () => void
-  resetear: () => void
-}
-
-const Ctx = createContext<Store | null>(null)
 
 export function resolverSesion(correo: string, semilleros: Semillero[]): Sesion {
   const c = correo.trim().toLowerCase()
@@ -72,7 +37,8 @@ export function resolverSesion(correo: string, semilleros: Semillero[]): Sesion 
   return { correo: c, nombre, role: 'estudiante' }
 }
 
-export function StoreProvider({ children }: { children: ReactNode }) {
+/** Datos simulados en memoria: el prototipo del Hito 2 (Vercel) y las pruebas del frontend. */
+export function MockStoreProvider({ children }: { children: ReactNode }) {
   const [semilleros, setSemilleros] = useState<Semillero[]>(() => makeSemilleros())
   const [postulaciones, setPostulaciones] = useState<Postulacion[]>(() => makePostulaciones(makeSemilleros()))
   const [autorizaciones, setAutorizaciones] = useState<Autorizacion[]>([])
@@ -104,12 +70,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const loginAs: Store['loginAs'] = useCallback(
     (correo) => {
       const c = correo.trim().toLowerCase()
-      if (!c) return { ok: false, error: 'vacio' }
-      if (!c.endsWith('@unal.edu.co')) return { ok: false, error: 'dominio' }
+      if (!c) return Promise.resolve({ ok: false, error: 'vacio' })
+      if (!c.endsWith('@unal.edu.co')) return Promise.resolve({ ok: false, error: 'dominio' })
       const s = resolverSesion(c, semilleros)
       setSesion(s)
       toast(`Bienvenido/a, ${s.nombre}`)
-      return { ok: true, role: s.role }
+      return Promise.resolve({ ok: true, role: s.role })
     },
     [semilleros, toast],
   )
@@ -144,7 +110,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const autorizar = useCallback(
-    (finalidad: FinalidadAut) => {
+    async (finalidad: FinalidadAut) => {
       if (!sesion) return null
       const existente = autorizaciones.find((a) => a.correo === sesion.correo && a.finalidad === finalidad && a.estado === 'Vigente')
       if (existente) return existente
@@ -181,7 +147,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const enviarPostulacion: Store['enviarPostulacion'] = useCallback(
-    (semilleroId, datos) => {
+    async (semilleroId, datos) => {
       if (!sesion) return null
       const aut = autorizaciones.find((a) => a.correo === sesion.correo && a.finalidad === 'postulacion' && a.estado === 'Vigente')
       if (!aut) return null // TH-02: sin autorización no llega al director
@@ -357,6 +323,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Store>(
     () => ({
+      modo: 'mock',
+      opcionesLogin: { google: false, devLogin: true },
+      metricas: null,
       role,
       sesion,
       perfil,
@@ -397,10 +366,4 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
-}
-
-export function useStore(): Store {
-  const s = useContext(Ctx)
-  if (!s) throw new Error('useStore fuera de StoreProvider')
-  return s
 }

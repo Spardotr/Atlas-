@@ -1,0 +1,123 @@
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import AppRoutes from '../App'
+import { ApiStoreProvider } from '../api/ApiStore'
+import {
+  aMetricas,
+  aPerfil,
+  aPostulacionDeDirector,
+  aSemillero,
+  semestreNumero,
+  semestreTexto,
+  type ApiMetrics,
+  type ApiSeedbed,
+} from '../api/mappers'
+
+const FICHA: ApiSeedbed = {
+  id: 'b1d5',
+  name: 'Robótica y Control Móvil',
+  area: 'Robótica y control',
+  presentation: null,
+  requirements: 'Python o C++',
+  research_lines: ['Navegación autónoma', 'Control predictivo'],
+  director: { name: 'Prof. Martín Salcedo', email: 'director.demo@unal.edu.co' },
+  record_status: 'verified',
+  updated_at: '2026-11-20T03:30:00+00:00', // 19 de noviembre en Bogotá
+  contact: { phone: null, whatsapp: '300 555 0142' },
+  call: { id: 'c1', seedbed_id: 'b1d5', term: '2026-2', status: 'open', closes_on: '2026-12-04', seats: 5, accepted: 2 },
+}
+
+describe('Datos reales: traducción de la API (HU-04, HU-12, HU-19)', () => {
+  it('convierte una ficha y deja vacío lo que no tiene información', () => {
+    const s = aSemillero(FICHA)
+    expect(s.descripcion).toBe('')
+    expect(s.linea).toBe('Navegación autónoma; Control predictivo')
+    expect(s.estadoFicha).toBe('Verificada')
+    expect(s.actualizadoEn).toBe('2026-11-19')
+    expect(s.convocatoria).toEqual({ id: 'c1', abierta: true, cierre: '2026-12-04', cupos: 5, aceptados: 2 })
+  })
+
+  it('solo publica los números que la API entrega; el director ve sus ajustes', () => {
+    expect(aSemillero(FICHA).contacto).toEqual({ telefono: undefined, whatsapp: '300 555 0142', publicarTelefono: false, publicarWhatsapp: true })
+    const propia = aSemillero({ ...FICHA, contact_settings: { phone: '601 555 0100', phone_public: false, whatsapp: null, whatsapp_public: false } })
+    expect(propia.contacto).toEqual({ telefono: '601 555 0100', whatsapp: undefined, publicarTelefono: false, publicarWhatsapp: false })
+  })
+
+  it('traduce el semestre «10 o más» en ambos sentidos', () => {
+    expect(semestreTexto(10)).toBe('10 o más')
+    expect(semestreTexto(4)).toBe('4')
+    expect(semestreNumero('10 o más')).toBe(10)
+  })
+
+  it('sin declaración de mayoría de edad no hay perfil (HU-15)', () => {
+    const base = { id: 'u', email: 'a@unal.edu.co', full_name: null, program: null, semester: null, role: 'student' as const }
+    expect(aPerfil({ ...base, adult_declared_at: null })).toBeNull()
+    expect(aPerfil({ ...base, adult_declared_at: '2026-11-01T10:00:00-05:00' })?.mayorEdadAt).toBe('2026-11-01T10:00:00-05:00')
+  })
+
+  it('una postulación retirada llega al director sin datos personales (HU-35)', () => {
+    const p = aPostulacionDeDirector(
+      { id: 'p1', number: 'ATL-2026-0001', status: 'withdrawn', submitted_at: '2026-11-10T10:00:00-05:00', decided_at: null, term: '2026-2', form: null },
+      'b1d5',
+    )
+    expect(p.estado).toBe('Retirada')
+    expect([p.nombre, p.programa, p.mensaje, p.correo]).toEqual(['', '', '', ''])
+  })
+
+  it('traduce los indicadores agregados (HU-24, HU-25, HU-26)', () => {
+    const m: ApiMetrics = {
+      application_growth: { current_term: '2026-2', previous_term: '2026-1', current: 17, previous: 15, variation_pct: 13.3, goal_pct: 30, below_goal: true },
+      verified_records: { total: 26, verified: 14, verified_pct: 53.8, goal_pct: 85, stale_count: 3 },
+      authorized_applications: { term: '2026-2', total: 17, authorized: 16, authorized_pct: 94.1, goal_pct: 100, unauthorized_count: 1, alert: true },
+    }
+    const k = aMetricas(m)
+    expect(k.crecimiento.bajoMeta).toBe(true)
+    expect(k.fichas.desactualizadas).toBe(3)
+    expect(k.autorizacion).toMatchObject({ sinAutorizacion: 1, alerta: true })
+  })
+})
+
+describe('Datos reales: la interfaz lee del backend', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  function backend(rutas: Record<string, { status: number; body?: unknown }>) {
+    const fetchMock = vi.fn(async (url: string) => {
+      const ruta = url.replace('/api/v1', '')
+      const r = rutas[ruta] ?? { status: 404, body: { code: 'not_found', message: 'No encontrado', field: null } }
+      return new Response(r.body === undefined ? null : JSON.stringify(r.body), { status: r.status, headers: { 'Content-Type': 'application/json' } })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  it('muestra el catálogo del backend sin sesión (HU-01)', async () => {
+    backend({
+      '/auth/options': { status: 200, body: { google: true, dev_login: false } },
+      '/seedbeds?page=1': { status: 200, body: { items: [FICHA], page: 1, page_size: 20, total: 1 } },
+      '/me': { status: 401, body: { code: 'authentication_required', message: 'Debes iniciar sesión para continuar.', field: null } },
+    })
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <ApiStoreProvider>
+          <AppRoutes />
+        </ApiStoreProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: /Robótica y Control Móvil/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Modo evaluación/ })).not.toBeInTheDocument()
+  })
+
+  it('avisa si no puede conectar con el backend y permite reintentar', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    render(
+      <MemoryRouter>
+        <ApiStoreProvider>
+          <AppRoutes />
+        </ApiStoreProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos conectar con Atlas.')
+    expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeInTheDocument()
+  })
+})

@@ -8,6 +8,7 @@ import logging
 from flask import Blueprint, Flask
 
 from app import health
+from app.api_docs import routes as api_docs_routes
 from app.config import Config, ConfigError
 from app.container import build_container
 from app.modules.applications import routes as applications_routes
@@ -81,6 +82,7 @@ def create_app(
         privacy_routes,
         metrics_routes,
         imports_routes,
+        api_docs_routes,
     ):
         api.register_blueprint(module.bp)
     app.register_blueprint(api)

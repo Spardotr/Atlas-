@@ -1,0 +1,1639 @@
+openapi: 3.1.0
+info:
+  title: Atlas API
+  version: 1.0.0
+  description: |
+    API del MVP de Atlas: explorar los semilleros de investigación de la Facultad de Ingeniería
+    (UNAL, sede Bogotá) y postularse a ellos.
+
+    ### Cómo probarla desde esta página
+
+    La sesión es una cookie (`atlas_session`, HttpOnly) que el navegador envía solo: no hay token que copiar
+    y el botón *Authorize* no hace falta. En local, abre **Acceso → POST /auth/dev-login**, pulsa
+    *Try it out* y entra con una cuenta de demostración. Desde ese momento, cada *Try it out* corre como ese
+    usuario. Para cambiar de usuario, vuelve a llamar `dev-login` con otro correo.
+
+    | Cuenta | Rol |
+    | --- | --- |
+    | `estudiante.demo@unal.edu.co` | Estudiante |
+    | `director.demo@unal.edu.co` | Director de «Robótica y Control Móvil» |
+    | `director2.demo@unal.edu.co` | Director de «Aprendizaje Automático Aplicado» |
+    | `vicedecanatura.demo@unal.edu.co` | Vicedecanatura |
+
+    Cualquier otro correo `@unal.edu.co` entra como un estudiante nuevo. Esta página y la app comparten la
+    sesión cuando se abren en el mismo dominio (por ejemplo, http://localhost:8080 y
+    http://localhost:8080/api/v1/docs).
+
+    ### Errores
+
+    Siempre `{"code", "message", "field"}`: 401 sin sesión, 403 sin permiso, 404 no existe, 409 conflicto con
+    el estado actual y 422 dato inválido (`field` dice cuál). `message` está en español y se puede mostrar al
+    usuario; el frontend decide por `code`.
+
+    Este documento se mantiene a mano en `backend/app/api_docs/openapi.yaml`. Una prueba
+    (`tests/test_api_docs.py`) falla si una ruta del backend no está documentada aquí o si el documento no es
+    OpenAPI válido.
+servers:
+  - url: /api/v1
+    description: El mismo dominio desde el que se abre esta página
+tags:
+  - name: Salud
+  - name: Acceso
+    description: Inicio de sesión, rol y mayoría de edad (HU-08, HU-09, HU-15)
+  - name: Catálogo
+    description: Fichas de los semilleros (HU-01, HU-02, HU-04, HU-12, HU-29, HU-30)
+  - name: Convocatorias
+    description: Abrir, cambiar y cerrar convocatorias (HU-32)
+  - name: Postulaciones
+    description: Enviar, revisar y decidir postulaciones (HU-17, HU-18, HU-19, HU-21)
+  - name: Privacidad
+    description: Autorizaciones y derechos del titular (TH-02, HU-16, HU-33 a HU-36)
+  - name: Indicadores
+    description: Tablero de la Vicedecanatura (HU-24, HU-25, HU-26)
+  - name: Carga de fichas
+    description: Carga inicial desde CSV (TH-01)
+security:
+  - session: []
+
+paths:
+  /health:
+    get:
+      tags: [Salud]
+      summary: Estado del backend y de la base de datos
+      description: Lo usa el healthcheck de Railway.
+      operationId: health
+      security: []
+      responses:
+        "200":
+          description: El backend y la base responden.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /auth/options:
+    get:
+      tags: [Acceso]
+      summary: Métodos de ingreso que ofrece este ambiente
+      description: El frontend lo usa para mostrar el botón de Google o las cuentas de demostración.
+      operationId: loginOptions
+      security: []
+      responses:
+        "200":
+          description: Métodos disponibles.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginOptions"
+
+  /auth/login:
+    get:
+      tags: [Acceso]
+      summary: Iniciar sesión con Google (HU-08)
+      description: |
+        Redirige el navegador a Google. Ábrela en el navegador, no con *Try it out*. Al volver
+        (`/auth/callback`), el servidor verifica la firma del token, `email_verified` y que `hd` sea
+        `unal.edu.co`, y regresa a `next`. Sin `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` responde 503.
+      operationId: login
+      security: []
+      parameters:
+        - name: next
+          in: query
+          description: Ruta de la app a la que vuelve después de ingresar. Solo rutas internas; cualquier otra cosa vuelve a `/`.
+          schema:
+            type: string
+            examples: [/semilleros]
+      responses:
+        "302":
+          description: Redirección a Google.
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /auth/callback:
+    get:
+      tags: [Acceso]
+      summary: Regreso desde Google (HU-08, HU-09)
+      description: |
+        Google redirige aquí después del ingreso. Crea la sesión y redirige a `next`. Si la cuenta no es
+        institucional, redirige a `/ingresar?error=domain`; si Google falla, a `/ingresar?error=login_failed`.
+        Es la URL de retorno que se registra en Google: `https://<dominio-frontend>/api/v1/auth/callback`.
+      operationId: loginCallback
+      security: []
+      responses:
+        "302":
+          description: Redirección a la app.
+
+  /auth/dev-login:
+    post:
+      tags: [Acceso]
+      summary: Ingresar sin Google (solo desarrollo)
+      description: |
+        Solo existe con `DEV_LOGIN_ENABLED=true` (local, y Pruebas con datos de demostración); si no, responde
+        404. Aplica las mismas reglas de dominio y de roles que el ingreso con Google.
+      operationId: devLogin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DevLoginRequest"
+            examples:
+              estudiante:
+                summary: Estudiante de demostración
+                value:
+                  email: estudiante.demo@unal.edu.co
+              director:
+                summary: Director de Robótica y Control Móvil
+                value:
+                  email: director.demo@unal.edu.co
+              director2:
+                summary: Director de otro semillero
+                value:
+                  email: director2.demo@unal.edu.co
+              vicedecanatura:
+                summary: Vicedecanatura
+                value:
+                  email: vicedecanatura.demo@unal.edu.co
+              externo:
+                summary: Correo externo (se rechaza con 403)
+                value:
+                  email: ana@gmail.com
+      responses:
+        "200":
+          description: Sesión iniciada. Responde lo mismo que `GET /me`.
+          headers:
+            Set-Cookie:
+              description: Cookie de sesión `atlas_session` (HttpOnly, SameSite=Lax).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "403":
+          description: El correo no es institucional.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: domain_not_allowed
+                message: Ingresa con tu correo institucional @unal.edu.co.
+                field: null
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+
+  /auth/logout:
+    post:
+      tags: [Acceso]
+      summary: Cerrar sesión (HU-08)
+      operationId: logout
+      responses:
+        "204":
+          description: Sesión cerrada.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /me:
+    get:
+      tags: [Acceso]
+      summary: Usuario actual, su rol y los semilleros que dirige (HU-09)
+      description: |
+        El rol sale del correo: `director` si coincide con el director de una ficha, `vice_dean` si está en
+        `VICE_DEAN_EMAILS` y `student` en los demás casos.
+      operationId: getMe
+      responses:
+        "200":
+          description: Perfil y rol.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    delete:
+      tags: [Privacidad]
+      summary: Eliminar el perfil (HU-35)
+      description: |
+        Solo estudiantes. Retira las postulaciones abiertas (el director ve «Postulación retirada»), borra las
+        respuestas y los datos de contacto, revoca las autorizaciones y anonimiza el perfil. Las autorizaciones
+        se conservan, sin datos de contacto, como registro legal. Cierra la sesión.
+      operationId: deleteMe
+      responses:
+        "200":
+          description: Perfil eliminado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileDeleted"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /me/adult-declaration:
+    post:
+      tags: [Acceso]
+      summary: Declarar la mayoría de edad (HU-15)
+      description: |
+        Solo estudiantes. Sin la declaración se puede explorar, pero no autorizar el tratamiento de datos,
+        corregir el perfil ni postularse (409 `adult_declaration_required`). Se guarda la fecha de la primera
+        declaración; repetirla no la cambia.
+      operationId: declareAdult
+      responses:
+        "200":
+          description: Declaración registrada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdultDeclaration"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /seedbeds:
+    get:
+      tags: [Catálogo]
+      summary: Catálogo y búsqueda (HU-01, HU-02)
+      description: |
+        Público. 20 fichas por página, en orden alfabético, cada una con su convocatoria. `q` busca en el
+        nombre, la presentación y las líneas de investigación, sin distinguir mayúsculas ni tildes.
+      operationId: listSeedbeds
+      security: []
+      parameters:
+        - name: q
+          in: query
+          description: Palabra clave.
+          schema:
+            type: string
+            maxLength: 100
+            examples: [robotica]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10000
+            default: 1
+      responses:
+        "200":
+          description: Una página del catálogo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeedbedPage"
+        "422":
+          $ref: "#/components/responses/Invalid"
+
+  /seedbeds/{seedbed_id}:
+    parameters:
+      - $ref: "#/components/parameters/SeedbedId"
+    get:
+      tags: [Catálogo]
+      summary: Ficha completa con su convocatoria (HU-04, HU-12)
+      description: |
+        Pública. Un teléfono o WhatsApp solo aparece en `contact` si el director autorizó publicarlo. Con la
+        sesión del director dueño, la respuesta trae además `contact_settings`.
+      operationId: getSeedbed
+      security:
+        - {}
+        - session: []
+      responses:
+        "200":
+          description: La ficha.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Seedbed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Catálogo]
+      summary: Editar la ficha (HU-30)
+      description: |
+        Solo el director dueño, sin aprobación central. Envía solo los campos que cambian: se asignan, nunca se
+        incrementan. El cambio se ve de inmediato y actualiza `updated_at`. Un teléfono o WhatsApp nuevo solo se
+        publica con `phone_public` o `whatsapp_public` en `true` («Autorizo publicar este dato»).
+      operationId: updateSeedbed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeedbedUpdate"
+            examples:
+              requisitos:
+                summary: Cambiar los requisitos
+                value:
+                  requirements: Haber aprobado Programación Orientada a Objetos.
+              whatsapp:
+                summary: Publicar un WhatsApp con autorización
+                value:
+                  whatsapp: 300 123 4567
+                  whatsapp_public: true
+      responses:
+        "200":
+          description: La ficha actualizada, con `contact_settings`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Seedbed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+
+  /seedbeds/{seedbed_id}/verification:
+    parameters:
+      - $ref: "#/components/parameters/SeedbedId"
+    post:
+      tags: [Catálogo]
+      summary: Reclamar la ficha precargada (HU-29)
+      description: |
+        Si el correo de la sesión coincide con el del director de la ficha, pasa a `verified` con fecha.
+        Si no, responde 403 `not_record_director` con las instrucciones para pedir la corrección a la
+        Vicedecanatura. Repetirla no cambia nada.
+      operationId: verifySeedbed
+      responses:
+        "200":
+          description: La ficha verificada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Seedbed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: El correo no coincide con el del director de la ficha.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: not_record_director
+                message: >-
+                  Tu correo no coincide con el del director registrado en esta ficha. Para corregirlo, escribe a la
+                  Vicedecanatura de Investigación de la Facultad de Ingeniería indicando el semillero y tu correo
+                  institucional.
+                field: null
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /seedbeds/{seedbed_id}/calls:
+    parameters:
+      - $ref: "#/components/parameters/SeedbedId"
+    post:
+      tags: [Convocatorias]
+      summary: Abrir una convocatoria (HU-32)
+      description: |
+        Solo el director dueño. Una sola convocatoria abierta por semillero. Se cierra sola a las 23:59 (hora de
+        Bogotá) de `closes_on`.
+      operationId: openCall
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenCallRequest"
+            example:
+              closes_on: "2027-02-15"
+              seats: 5
+      responses:
+        "201":
+          description: Convocatoria abierta.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Call"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Ya hay una convocatoria abierta.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: call_already_open
+                message: Ya hay una convocatoria abierta para este semillero.
+                field: null
+        "422":
+          $ref: "#/components/responses/Invalid"
+
+  /seedbeds/{seedbed_id}/applications:
+    parameters:
+      - $ref: "#/components/parameters/SeedbedId"
+    get:
+      tags: [Postulaciones]
+      summary: Bandeja del director (HU-19)
+      description: |
+        Solo el director dueño, en orden de llegada. Trae únicamente los datos del formulario; `form` es `null`
+        si la postulación fue retirada o el estudiante eliminó su perfil. Nada se acepta, rechaza ni ordena
+        automáticamente.
+      operationId: listSeedbedApplications
+      responses:
+        "200":
+          description: Postulaciones de todas las convocatorias del semillero.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectorApplicationList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /calls/{call_id}:
+    parameters:
+      - $ref: "#/components/parameters/CallId"
+    patch:
+      tags: [Convocatorias]
+      summary: Cambiar o cerrar una convocatoria (HU-32)
+      description: |
+        Solo el director dueño. `status: closed` la cierra antes de tiempo, por ejemplo con los cupos llenos.
+        Cerrar una convocatoria ya cerrada no hace nada; cambiar otros datos de una cerrada responde 409
+        `call_closed` (hay que abrir una nueva).
+      operationId: updateCall
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCallRequest"
+            examples:
+              cerrar:
+                summary: Cerrar antes de tiempo
+                value:
+                  status: closed
+              cupos:
+                summary: Cambiar fecha y cupos
+                value:
+                  closes_on: "2027-02-28"
+                  seats: 8
+      responses:
+        "200":
+          description: La convocatoria actualizada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Call"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: La convocatoria ya está cerrada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: call_closed
+                message: Esta convocatoria ya está cerrada. Abre una nueva.
+                field: null
+        "422":
+          $ref: "#/components/responses/Invalid"
+
+  /calls/{call_id}/applications:
+    parameters:
+      - $ref: "#/components/parameters/CallId"
+    post:
+      tags: [Postulaciones]
+      summary: Enviar la postulación (HU-17, HU-18)
+      description: |
+        Solo estudiantes que declararon la mayoría de edad y tienen vigente la autorización `application`.
+        En la misma transacción verifica que la convocatoria siga abierta y que el estudiante no tenga otra
+        postulación activa en ella; tras un retiro o un rechazo puede volver a postularse.
+
+        `full_name`, `program` y `semester` se guardan en el perfil (el director los lee de ahí). Al enviarla
+        se encola un correo al director con el enlace, sin datos del estudiante.
+      operationId: submitApplication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationForm"
+            example:
+              full_name: Ana Pérez
+              program: Ingeniería de Sistemas y Computación
+              semester: 5
+              availability: Entre 5 y 10 h por semana
+              motivation: Me interesa la navegación autónoma y ya trabajé con ROS en un curso.
+      responses:
+        "201":
+          description: Postulación enviada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationSubmitted"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: No se puede postular en el estado actual.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                adult_declaration_required:
+                  value:
+                    code: adult_declaration_required
+                    message: Primero declara que eres mayor de edad.
+                    field: null
+                consent_required:
+                  value:
+                    code: consent_required
+                    message: Acepta la autorización de tratamiento de datos antes de postularte.
+                    field: null
+                call_closed:
+                  value:
+                    code: call_closed
+                    message: Este semillero no tiene convocatoria abierta.
+                    field: null
+                already_applied:
+                  value:
+                    code: already_applied
+                    message: Ya tienes una postulación activa en esta convocatoria.
+                    field: null
+        "422":
+          $ref: "#/components/responses/Invalid"
+
+  /me/applications:
+    get:
+      tags: [Postulaciones]
+      summary: Mis postulaciones y su resultado (HU-21)
+      description: Solo estudiantes. Muestra el mismo resultado que se envió por correo.
+      operationId: listMyApplications
+      responses:
+        "200":
+          description: Postulaciones del estudiante, la más reciente primero.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentApplicationList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /applications/{application_id}:
+    parameters:
+      - $ref: "#/components/parameters/ApplicationId"
+    get:
+      tags: [Postulaciones]
+      summary: Detalle de una postulación (HU-19)
+      description: Solo el director del semillero de la postulación. Únicamente los datos del formulario.
+      operationId: getApplication
+      responses:
+        "200":
+          description: La postulación.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectorApplication"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /applications/{application_id}/decision:
+    parameters:
+      - $ref: "#/components/parameters/ApplicationId"
+    post:
+      tags: [Postulaciones]
+      summary: Aceptar o rechazar una postulación (HU-19, HU-21)
+      description: |
+        Solo el director del semillero. La decisión queda registrada con fecha y hora (también en
+        `audit_event`) y encola el correo con el resultado para el estudiante.
+      operationId: decideApplication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionRequest"
+            examples:
+              aceptar:
+                value:
+                  decision: accepted
+              rechazar:
+                value:
+                  decision: rejected
+      responses:
+        "200":
+          description: La postulación con su decisión.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectorApplication"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: No se puede decidir en el estado actual.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                not_pending:
+                  value:
+                    code: not_pending
+                    message: Esta postulación ya tiene una decisión o fue retirada.
+                    field: null
+                no_seats:
+                  value:
+                    code: no_seats
+                    message: "No hay cupos disponibles: aumenta los cupos antes de aceptar."
+                    field: null
+        "422":
+          $ref: "#/components/responses/Invalid"
+
+  /me/consents:
+    post:
+      tags: [Privacidad]
+      summary: Aceptar la autorización de tratamiento de datos (HU-16, TH-02)
+      description: |
+        Solo estudiantes que declararon la mayoría de edad. Se registra con fecha y hora, finalidad y versión
+        del aviso antes de mostrar el formulario. Hay una sola autorización vigente por finalidad: si ya
+        existe, responde 200 con esa misma.
+      operationId: grantConsent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsentRequest"
+            examples:
+              postulacion:
+                summary: Para postularse
+                value:
+                  purpose: application
+                  notice_version: v1.0
+              avisos:
+                summary: Para recibir avisos por correo
+                value:
+                  purpose: notices
+                  notice_version: v1.0
+      responses:
+        "200":
+          description: Ya había una autorización vigente para esa finalidad.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Consent"
+        "201":
+          description: Autorización registrada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Consent"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/AdultDeclarationRequired"
+        "422":
+          $ref: "#/components/responses/Invalid"
+
+  /me/consents/{consent_id}/revocation:
+    parameters:
+      - $ref: "#/components/parameters/ConsentId"
+    post:
+      tags: [Privacidad]
+      summary: Revocar una autorización (HU-36)
+      description: |
+        Llena `revoked_at`: la autorización nunca se borra. Revocar `application` retira las postulaciones
+        abiertas; revocar `notices` detiene esos correos. Queda en `audit_event` con fecha y hora.
+      operationId: revokeConsent
+      responses:
+        "200":
+          description: Autorización revocada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Revocation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Ya estaba revocada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: already_revoked
+                message: Esta autorización ya fue revocada.
+                field: null
+
+  /me/data:
+    get:
+      tags: [Privacidad]
+      summary: Mis datos, postulaciones y autorizaciones (HU-33)
+      description: Solo estudiantes. Incluye cada autorización con su finalidad, fecha y versión del aviso, también las revocadas.
+      operationId: getMyData
+      responses:
+        "200":
+          description: Datos del titular.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyData"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    patch:
+      tags: [Privacidad]
+      summary: Corregir mis datos (HU-34)
+      description: |
+        Solo estudiantes que declararon la mayoría de edad. Nombre, programa y semestre. Las postulaciones
+        abiertas leen estos datos del perfil, así que el director ve la corrección. El correo institucional no
+        se puede modificar (422 `read_only`).
+      operationId: correctMyData
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CorrectDataRequest"
+            example:
+              semester: 6
+      responses:
+        "200":
+          description: Los datos corregidos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyData"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/AdultDeclarationRequired"
+        "422":
+          $ref: "#/components/responses/Invalid"
+
+  /metrics:
+    get:
+      tags: [Indicadores]
+      summary: Indicadores del MVP (HU-24, HU-25, HU-26)
+      description: Solo la Vicedecanatura. Cifras agregadas; ninguna respuesta trae nombres ni correos.
+      operationId: getMetrics
+      responses:
+        "200":
+          description: Los tres indicadores.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Metrics"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /admin/seedbeds/import:
+    post:
+      tags: [Carga de fichas]
+      summary: Carga inicial de fichas desde un CSV (TH-01)
+      description: |
+        Solo la Vicedecanatura. Todo o nada: si una fila es inválida no se guarda ninguna, y `details` indica la
+        línea y el campo. Las fichas quedan `preloaded` y sin teléfono ni WhatsApp. Una nueva carga no
+        sobrescribe lo que el director ya editó.
+
+        CSV en UTF-8, separado por `,` o `;`. Columnas obligatorias: `name`, `area`, `research_group` y
+        `director_email`. Opcionales: `acronym`, `department`, `director_name`, `presentation`,
+        `requirements`, `research_lines` (separadas por `|`) y `col_code`. `area` debe ser una de las 10 áreas
+        del catálogo. También se puede cargar en consola: `python -m app.modules.imports.cli archivo.csv`.
+      operationId: importSeedbeds
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  contentMediaType: text/csv
+          text/csv:
+            schema:
+              type: string
+            example: |
+              name,area,research_group,director_email,research_lines
+              Semillero de Prueba,Ciencia de datos,Grupo de Prueba,director.prueba@unal.edu.co,Primera línea|Segunda línea
+      responses:
+        "200":
+          description: Resultado de la carga.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: El archivo tiene problemas; no se guardó ninguna ficha.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_csv
+                message: "No se cargó ninguna ficha: el archivo tiene 1 error(es). Línea 3: El correo del director no es válido."
+                field: director_email
+                details:
+                  - line: 3
+                    field: director_email
+                    message: El correo del director no es válido.
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: atlas_session
+      description: |
+        Cookie de sesión firmada (HttpOnly, SameSite=Lax). La crea `GET /auth/callback` (Google) o
+        `POST /auth/dev-login` (local), y el navegador la envía sola.
+
+  parameters:
+    SeedbedId:
+      name: seedbed_id
+      in: path
+      required: true
+      description: "`id` de la ficha, por ejemplo de `GET /seedbeds`."
+      schema:
+        type: string
+        format: uuid
+    CallId:
+      name: call_id
+      in: path
+      required: true
+      description: "`call.id` de la ficha."
+      schema:
+        type: string
+        format: uuid
+    ApplicationId:
+      name: application_id
+      in: path
+      required: true
+      description: "`id` de la postulación, por ejemplo de la bandeja del director."
+      schema:
+        type: string
+        format: uuid
+    ConsentId:
+      name: consent_id
+      in: path
+      required: true
+      description: "`id` de la autorización, de `GET /me/data`."
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    Unauthenticated:
+      description: Sin sesión.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: authentication_required
+            message: Debes iniciar sesión para continuar.
+            field: null
+    Forbidden:
+      description: La sesión no tiene permiso (rol equivocado o semillero de otro director).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: permission_denied
+            message: Solo el director de este semillero puede hacer esta acción.
+            field: null
+    NotFound:
+      description: No existe.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: not_found
+            message: No encontramos el recurso solicitado.
+            field: null
+    Invalid:
+      description: Un dato no es válido; `field` dice cuál. No se guardó nada.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: required
+            message: Escribe tu nombre completo.
+            field: full_name
+    AdultDeclarationRequired:
+      description: Falta la declaración de mayoría de edad (HU-15).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: adult_declaration_required
+            message: Primero declara que eres mayor de edad.
+            field: null
+    Unavailable:
+      description: El servicio o una dependencia no está disponible.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: database_unavailable
+            message: La base de datos no está disponible.
+            field: null
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message, field]
+      properties:
+        code:
+          type: string
+          description: Código estable; el frontend decide por él.
+        message:
+          type: string
+          description: Mensaje en español para mostrar al usuario.
+        field:
+          type: [string, "null"]
+          description: Campo con el problema, en los errores 422.
+        details:
+          type: array
+          description: Solo en `invalid_csv`, un elemento por problema (máximo 50).
+          items:
+            type: object
+            properties:
+              line:
+                type: integer
+              field:
+                type: string
+              message:
+                type: string
+
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          const: ok
+        database:
+          type: string
+          const: ok
+
+    LoginOptions:
+      type: object
+      properties:
+        google:
+          type: boolean
+          description: Hay un cliente de Google configurado.
+        dev_login:
+          type: boolean
+          description: "`POST /auth/dev-login` está activo."
+
+    DevLoginRequest:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+
+    Role:
+      type: string
+      enum: [student, director, vice_dean]
+
+    Program:
+      type: string
+      enum:
+        - Ingeniería Agrícola
+        - Ingeniería Civil
+        - Ingeniería de Sistemas y Computación
+        - Ingeniería Eléctrica
+        - Ingeniería Electrónica
+        - Ingeniería Industrial
+        - Ingeniería Mecánica
+        - Ingeniería Mecatrónica
+        - Ingeniería Química
+
+    Semester:
+      type: integer
+      minimum: 1
+      maximum: 10
+      description: 10 significa «10 o más».
+
+    Availability:
+      type: string
+      enum:
+        - Menos de 5 h por semana
+        - Entre 5 y 10 h por semana
+        - Más de 10 h por semana
+
+    Area:
+      type: string
+      enum:
+        - Inteligencia artificial
+        - Robótica y control
+        - Ingeniería de software
+        - Redes y telecomunicaciones
+        - Energía y sostenibilidad
+        - Bioingeniería
+        - Ciencia de datos
+        - Electrónica
+        - Materiales
+        - Estructuras y construcción
+
+    ApplicationStatus:
+      type: string
+      enum: [submitted, in_review, accepted, rejected, withdrawn]
+
+    Term:
+      type: string
+      pattern: '^\d{4}-[12]$'
+      examples: ["2026-2"]
+
+    SeedbedRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: [string, "null"]
+
+    Profile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+          description: Correo institucional; no se puede modificar.
+        full_name:
+          type: [string, "null"]
+        program:
+          anyOf:
+            - $ref: "#/components/schemas/Program"
+            - type: "null"
+        semester:
+          anyOf:
+            - $ref: "#/components/schemas/Semester"
+            - type: "null"
+        role:
+          $ref: "#/components/schemas/Role"
+        adult_declared_at:
+          type: [string, "null"]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    Me:
+      allOf:
+        - $ref: "#/components/schemas/Profile"
+        - type: object
+          properties:
+            seedbeds:
+              type: array
+              description: Semilleros que dirige; vacío si no es director.
+              items:
+                $ref: "#/components/schemas/SeedbedRef"
+
+    AdultDeclaration:
+      type: object
+      properties:
+        adult_declared_at:
+          type: string
+          format: date-time
+
+    Call:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        seedbed_id:
+          type: string
+          format: uuid
+        term:
+          $ref: "#/components/schemas/Term"
+        status:
+          type: string
+          enum: [open, closed]
+          description: Estado efectivo. Después de las 23:59 (Bogotá) de `closes_on` ya es `closed`.
+        closes_on:
+          type: string
+          format: date
+        closes_at:
+          type: string
+          format: date-time
+          description: Las 23:59 de `closes_on` en Bogotá.
+        seats:
+          type: integer
+        opened_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: [string, "null"]
+          format: date-time
+
+    SeedbedCall:
+      description: La convocatoria más reciente del semillero, abierta o cerrada.
+      allOf:
+        - $ref: "#/components/schemas/Call"
+        - type: object
+          properties:
+            accepted:
+              type: integer
+              description: Postulaciones aceptadas, es decir, cupos ocupados.
+
+    ContactSettings:
+      type: object
+      description: Solo para el director dueño. Los números y si autorizó publicarlos.
+      properties:
+        phone:
+          type: [string, "null"]
+        phone_public:
+          type: boolean
+        whatsapp:
+          type: [string, "null"]
+        whatsapp_public:
+          type: boolean
+
+    Seedbed:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        acronym:
+          type: [string, "null"]
+        area:
+          $ref: "#/components/schemas/Area"
+        research_group:
+          type: string
+        department:
+          type: [string, "null"]
+        presentation:
+          type: [string, "null"]
+          description: Descripción. La interfaz muestra «Sin información» si es `null`.
+        requirements:
+          type: [string, "null"]
+        research_lines:
+          type: array
+          items:
+            type: string
+        director:
+          type: object
+          properties:
+            name:
+              type: [string, "null"]
+            email:
+              type: string
+              format: email
+        record_status:
+          type: string
+          enum: [preloaded, verified]
+          description: «Precargada» o «Verificada».
+        verified_at:
+          type: [string, "null"]
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        contact:
+          type: object
+          description: Solo los números que el director autorizó publicar.
+          properties:
+            phone:
+              type: [string, "null"]
+            whatsapp:
+              type: [string, "null"]
+        contact_settings:
+          $ref: "#/components/schemas/ContactSettings"
+        call:
+          anyOf:
+            - $ref: "#/components/schemas/SeedbedCall"
+            - type: "null"
+          description: "`null` si el semillero nunca ha abierto una convocatoria."
+
+    SeedbedPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Seedbed"
+        page:
+          type: integer
+        page_size:
+          type: integer
+          const: 20
+        total:
+          type: integer
+          description: Total de fichas que coinciden.
+
+    SeedbedUpdate:
+      type: object
+      additionalProperties: false
+      description: |
+        Envía solo lo que cambia. El nombre, el área, el grupo y el director vienen de la carga institucional y
+        no se editan aquí.
+      properties:
+        presentation:
+          type: [string, "null"]
+          maxLength: 2000
+        requirements:
+          type: [string, "null"]
+          maxLength: 1000
+        research_lines:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 150
+        phone:
+          type: [string, "null"]
+          pattern: '^[0-9+()\s-]{7,30}$'
+        phone_public:
+          type: boolean
+          description: «Autorizo publicar este dato».
+        whatsapp:
+          type: [string, "null"]
+          pattern: '^[0-9+()\s-]{7,30}$'
+        whatsapp_public:
+          type: boolean
+          description: «Autorizo publicar este dato».
+
+    OpenCallRequest:
+      type: object
+      required: [closes_on, seats]
+      additionalProperties: false
+      properties:
+        closes_on:
+          type: string
+          format: date
+          description: Desde hoy y hasta un año después. Cierra a las 23:59 (Bogotá).
+        seats:
+          type: integer
+          minimum: 1
+          maximum: 200
+        term:
+          $ref: "#/components/schemas/Term"
+          description: Por defecto, el periodo actual.
+
+    UpdateCallRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        closes_on:
+          type: string
+          format: date
+        seats:
+          type: integer
+          minimum: 1
+          maximum: 200
+        status:
+          type: string
+          enum: [open, closed]
+          description: "`closed` la cierra ya."
+
+    ApplicationForm:
+      type: object
+      required: [full_name, program, semester, availability]
+      additionalProperties: false
+      description: El formulario completo. No tiene campos sensibles.
+      properties:
+        full_name:
+          type: string
+          maxLength: 120
+        program:
+          $ref: "#/components/schemas/Program"
+        semester:
+          $ref: "#/components/schemas/Semester"
+        availability:
+          $ref: "#/components/schemas/Availability"
+        motivation:
+          type: [string, "null"]
+          maxLength: 500
+          description: Opcional. Sin datos sensibles (salud, creencias, origen, etc.).
+
+    ApplicationSubmitted:
+      type: object
+      properties:
+        message:
+          type: string
+          const: Postulación enviada
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+          pattern: '^ATL-\d{4}-\d{4}$'
+          examples: [ATL-2026-0033]
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        submitted_at:
+          type: string
+          format: date-time
+        call_id:
+          type: string
+          format: uuid
+        seedbed:
+          $ref: "#/components/schemas/SeedbedRef"
+
+    StudentApplication:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        submitted_at:
+          type: string
+          format: date-time
+        decided_at:
+          type: [string, "null"]
+          format: date-time
+        availability:
+          type: [string, "null"]
+        motivation:
+          type: [string, "null"]
+        term:
+          $ref: "#/components/schemas/Term"
+        seedbed:
+          $ref: "#/components/schemas/SeedbedRef"
+
+    StudentApplicationList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudentApplication"
+
+    ApplicationFormView:
+      type: object
+      properties:
+        full_name:
+          type: [string, "null"]
+        program:
+          type: [string, "null"]
+        semester:
+          type: [integer, "null"]
+        availability:
+          type: [string, "null"]
+        motivation:
+          type: [string, "null"]
+
+    DirectorApplication:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        submitted_at:
+          type: string
+          format: date-time
+        decided_at:
+          type: [string, "null"]
+          format: date-time
+        call_id:
+          type: string
+          format: uuid
+        term:
+          $ref: "#/components/schemas/Term"
+        form:
+          anyOf:
+            - $ref: "#/components/schemas/ApplicationFormView"
+            - type: "null"
+          description: "`null` si la postulación fue retirada o el estudiante eliminó su perfil («Postulación retirada»)."
+
+    DirectorApplicationList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DirectorApplication"
+
+    DecisionRequest:
+      type: object
+      required: [decision]
+      additionalProperties: false
+      properties:
+        decision:
+          type: string
+          enum: [accepted, rejected]
+
+    ConsentPurpose:
+      type: string
+      enum: [application, notices]
+      description: "`application`: postularse. `notices`: recibir avisos por correo."
+
+    ConsentRequest:
+      type: object
+      required: [purpose, notice_version]
+      additionalProperties: false
+      properties:
+        purpose:
+          $ref: "#/components/schemas/ConsentPurpose"
+        notice_version:
+          type: string
+          const: v1.0
+          description: Versión vigente del aviso de privacidad.
+
+    Consent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        purpose:
+          $ref: "#/components/schemas/ConsentPurpose"
+        notice_version:
+          type: string
+        granted_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: [string, "null"]
+          format: date-time
+        status:
+          type: string
+          enum: [valid, revoked]
+
+    Revocation:
+      type: object
+      properties:
+        consent:
+          $ref: "#/components/schemas/Consent"
+        withdrawn_applications:
+          type: integer
+          description: Postulaciones abiertas que se retiraron; solo al revocar `application`.
+
+    MyData:
+      type: object
+      properties:
+        profile:
+          $ref: "#/components/schemas/Profile"
+        consents:
+          type: array
+          description: Todas las autorizaciones, también las revocadas (TH-02).
+          items:
+            $ref: "#/components/schemas/Consent"
+        applications:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudentApplication"
+
+    CorrectDataRequest:
+      type: object
+      description: Envía solo lo que cambia. `email` no se puede modificar (422 `read_only`).
+      properties:
+        full_name:
+          type: string
+          maxLength: 120
+        program:
+          $ref: "#/components/schemas/Program"
+        semester:
+          $ref: "#/components/schemas/Semester"
+
+    ProfileDeleted:
+      type: object
+      properties:
+        message:
+          type: string
+        withdrawn_applications:
+          type: integer
+
+    Metrics:
+      type: object
+      properties:
+        application_growth:
+          type: object
+          description: HU-24. Postulaciones del periodo actual frente al anterior; la meta es crecer 30 %.
+          properties:
+            current_term:
+              $ref: "#/components/schemas/Term"
+            previous_term:
+              $ref: "#/components/schemas/Term"
+            current:
+              type: integer
+            previous:
+              type: integer
+            variation_pct:
+              type: [number, "null"]
+              description: "`null` si el periodo anterior no tuvo postulaciones."
+            goal_pct:
+              type: number
+            below_goal:
+              type: [boolean, "null"]
+              description: "`true` muestra «Bajo la meta»."
+        verified_records:
+          type: object
+          description: HU-25. Fichas verificadas frente a la meta del 85 %.
+          properties:
+            total:
+              type: integer
+            verified:
+              type: integer
+            verified_pct:
+              type: [number, "null"]
+            goal_pct:
+              type: number
+            meets_goal:
+              type: boolean
+            stale_count:
+              type: integer
+              description: Fichas sin actualizar hace más de 6 meses.
+        authorized_applications:
+          type: object
+          description: HU-26. Postulaciones del periodo con autorización vigente al enviarlas; la meta es el 100 %.
+          properties:
+            term:
+              $ref: "#/components/schemas/Term"
+            total:
+              type: integer
+            authorized:
+              type: integer
+            authorized_pct:
+              type: [number, "null"]
+            goal_pct:
+              type: number
+            unauthorized_count:
+              type: integer
+            alert:
+              type: boolean
+              description: "`true` si hay postulaciones sin autorización: el indicador sale en rojo."
+
+    ImportResult:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Filas del archivo.
+        created:
+          type: integer
+        updated:
+          type: integer
+        unchanged:
+          type: integer

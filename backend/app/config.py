@@ -22,6 +22,8 @@ class Config:
     # Public address of the frontend: Google's return URL and the links in emails start here.
     public_base_url: str = "http://localhost:5173"
     dev_login_enabled: bool = False
+    # Swagger UI at /api/v1/docs and the OpenAPI document at /api/v1/openapi.yaml.
+    api_docs_enabled: bool = False
     allowed_email_domain: str = "unal.edu.co"
     vice_dean_emails: frozenset[str] = frozenset()
     google_client_id: str | None = None
@@ -49,6 +51,7 @@ class Config:
             session_cookie_secure=_bool(env, "SESSION_COOKIE_SECURE", True),
             public_base_url=(_text(env, "PUBLIC_BASE_URL") or "http://localhost:5173").rstrip("/"),
             dev_login_enabled=_bool(env, "DEV_LOGIN_ENABLED", False),
+            api_docs_enabled=_bool(env, "API_DOCS_ENABLED", False),
             allowed_email_domain=(_text(env, "ALLOWED_EMAIL_DOMAIN") or "unal.edu.co").lower(),
             vice_dean_emails=_email_set(_text(env, "VICE_DEAN_EMAILS")),
             google_client_id=_text(env, "GOOGLE_CLIENT_ID"),

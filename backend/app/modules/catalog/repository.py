@@ -1,0 +1,129 @@
+"""SQL for seedbed and research_line. Only the catalog module reads or writes these tables."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from psycopg import Connection, sql
+
+COLUMNS = """
+    s.id, s.acronym, s.name, s.department, s.area, s.research_group, s.presentation, s.requirements,
+    s.director_name, s.director_email, s.director_id, s.record_status, s.verified_at, s.updated_at,
+    s.phone, s.phone_public, s.whatsapp, s.whatsapp_public, s.director_edited_fields, s.col_code
+"""
+
+# Name, description or research line contains the needle, ignoring case and accents (HU-02).
+_MATCHES = """
+    needle.q IS NULL
+    OR strpos(lower(atlas_unaccent(s.name)), needle.q) > 0
+    OR strpos(lower(atlas_unaccent(coalesce(s.presentation, ''))), needle.q) > 0
+    OR EXISTS (
+        SELECT 1 FROM research_line l
+        WHERE l.seedbed_id = s.id AND strpos(lower(atlas_unaccent(l.name)), needle.q) > 0
+    )
+"""
+
+
+def search(conn: Connection, *, query: str | None, limit: int, offset: int) -> tuple[list[dict[str, Any]], int]:
+    params = {"q": query, "limit": limit, "offset": offset}
+    needle = "WITH needle AS (SELECT lower(atlas_unaccent(%(q)s::text)) AS q)"
+    total = conn.execute(
+        f"{needle} SELECT count(*) AS n FROM seedbed s, needle WHERE {_MATCHES}", params
+    ).fetchone()["n"]
+    rows = conn.execute(
+        f"""
+        {needle}
+        SELECT {COLUMNS}
+        FROM seedbed s, needle
+        WHERE {_MATCHES}
+        ORDER BY lower(atlas_unaccent(s.name)), s.id
+        LIMIT %(limit)s OFFSET %(offset)s
+        """,
+        params,
+    ).fetchall()
+    return rows, total
+
+
+def get(conn: Connection, seedbed_id: UUID, *, for_update: bool = False) -> dict[str, Any] | None:
+    lock = " FOR UPDATE" if for_update else ""
+    return conn.execute(f"SELECT {COLUMNS} FROM seedbed s WHERE s.id = %s{lock}", (seedbed_id,)).fetchone()
+
+
+def get_many(conn: Connection, ids: Iterable[UUID]) -> list[dict[str, Any]]:
+    return conn.execute(f"SELECT {COLUMNS} FROM seedbed s WHERE s.id = ANY(%s)", (list(ids),)).fetchall()
+
+
+def lines_for(conn: Connection, seedbed_ids: Iterable[UUID]) -> dict[UUID, list[str]]:
+    lines: dict[UUID, list[str]] = {}
+    for row in conn.execute(
+        "SELECT seedbed_id, name FROM research_line WHERE seedbed_id = ANY(%s) ORDER BY created_at, name",
+        (list(seedbed_ids),),
+    ):
+        lines.setdefault(row["seedbed_id"], []).append(row["name"])
+    return lines
+
+
+def replace_lines(conn: Connection, seedbed_id: UUID, names: list[str]) -> None:
+    conn.execute("DELETE FROM research_line WHERE seedbed_id = %s", (seedbed_id,))
+    for name in names:
+        conn.execute("INSERT INTO research_line (seedbed_id, name) VALUES (%s, %s)", (seedbed_id, name))
+
+
+def directed_by_email(conn: Connection, email: str) -> list[dict[str, Any]]:
+    return conn.execute(
+        "SELECT id, name FROM seedbed WHERE director_email = %s ORDER BY name", (email,)
+    ).fetchall()
+
+
+def link_director(conn: Connection, email: str, user_id: UUID) -> None:
+    conn.execute(
+        "UPDATE seedbed SET director_id = %s WHERE director_email = %s AND director_id IS DISTINCT FROM %s",
+        (user_id, email, user_id),
+    )
+
+
+def update(conn: Connection, seedbed_id: UUID, values: Mapping[str, Any]) -> None:
+    if not values:
+        return
+    assignments = sql.SQL(", ").join(
+        sql.SQL("{} = {}").format(sql.Identifier(column), sql.Placeholder(column)) for column in values
+    )
+    conn.execute(
+        sql.SQL("UPDATE seedbed SET {} WHERE id = {}").format(assignments, sql.Placeholder("id")),
+        {**values, "id": seedbed_id},
+    )
+
+
+def verify(conn: Connection, seedbed_id: UUID, *, director_id: UUID, at: datetime) -> None:
+    conn.execute(
+        """
+        UPDATE seedbed
+        SET record_status = 'verified', verified_at = %(at)s, updated_at = %(at)s, director_id = %(director)s
+        WHERE id = %(id)s
+        """,
+        {"at": at, "director": director_id, "id": seedbed_id},
+    )
+
+
+def find_for_import(conn: Connection, *, col_code: str | None, name: str) -> list[dict[str, Any]]:
+    if col_code:
+        return conn.execute(f"SELECT {COLUMNS} FROM seedbed s WHERE s.col_code = %s FOR UPDATE", (col_code,)).fetchall()
+    return conn.execute(
+        f"SELECT {COLUMNS} FROM seedbed s WHERE lower(atlas_unaccent(s.name)) = lower(atlas_unaccent(%s)) FOR UPDATE",
+        (name,),
+    ).fetchall()
+
+
+def insert(conn: Connection, values: Mapping[str, Any]) -> UUID:
+    columns = list(values)
+    row = conn.execute(
+        sql.SQL("INSERT INTO seedbed ({}) VALUES ({}) RETURNING id").format(
+            sql.SQL(", ").join(map(sql.Identifier, columns)),
+            sql.SQL(", ").join(sql.Placeholder(column) for column in columns),
+        ),
+        dict(values),
+    ).fetchone()
+    return row["id"]

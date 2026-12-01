@@ -1,0 +1,449 @@
+{
+  "_source": "Datos ficticios del prototipo del Hito 2 (src/data/seed.ts).",
+  "seedbeds": [
+    {
+      "name": "Robótica y Control Móvil",
+      "area": "Robótica y control",
+      "research_line": "Navegación autónoma de robots móviles",
+      "presentation": "Diseño, simulación y construcción de robots móviles terrestres con navegación autónoma, fusión sensorial y control predictivo para entornos interiores.",
+      "requirements": "Haber aprobado Programación Orientada a Objetos y manejar Python o C++. Disponibilidad de 6 horas semanales.",
+      "director_name": "Martín Salcedo Prieto (demo)",
+      "verified": false,
+      "days_since_update": 95,
+      "call": {
+        "open": true,
+        "closes_in_days": 20,
+        "seats": 5
+      },
+      "director_email": "director.demo@unal.edu.co"
+    },
+    {
+      "name": "Aprendizaje Automático Aplicado",
+      "area": "Inteligencia artificial",
+      "research_line": "Modelos de aprendizaje supervisado para problemas de ingeniería",
+      "presentation": "Aplicación de aprendizaje automático a series de tiempo industriales, detección de anomalías y modelos interpretables.",
+      "requirements": "Cálculo multivariado, álgebra lineal y Python. Deseable estadística.",
+      "director_name": "Lucía Fernanda Ospina (demo 2)",
+      "verified": true,
+      "days_since_update": 20,
+      "call": {
+        "open": true,
+        "closes_in_days": 12,
+        "seats": 4
+      },
+      "director_email": "director2.demo@unal.edu.co",
+      "contact": {
+        "phone": "601 555 0142",
+        "whatsapp": "300 555 0142"
+      }
+    },
+    {
+      "name": "Visión por Computador y Percepción",
+      "area": "Inteligencia artificial",
+      "research_line": "Reconocimiento de imágenes y percepción 3D",
+      "presentation": "Investigación en detección de objetos, segmentación y reconstrucción 3D con aplicaciones en agricultura de precisión.",
+      "requirements": "Programación en Python y nociones de álgebra lineal.",
+      "director_name": "Camila Ortega Ruiz",
+      "verified": true,
+      "days_since_update": 34,
+      "call": {
+        "open": true,
+        "closes_in_days": 30,
+        "seats": 6
+      }
+    },
+    {
+      "name": "Procesamiento de Lenguaje Natural en Español",
+      "area": "Inteligencia artificial",
+      "research_line": "Modelos de lenguaje para variantes del español colombiano",
+      "presentation": "Construcción de corpus y modelos de lenguaje para el español de Colombia, con énfasis en búsqueda semántica y resumen automático.",
+      "requirements": "Python, estructuras de datos y disposición para lectura de artículos científicos.",
+      "director_name": "Andrés Felipe Quintero Gil",
+      "verified": false,
+      "days_since_update": 120,
+      "call": {
+        "open": true,
+        "closes_in_days": 15,
+        "seats": 3
+      }
+    },
+    {
+      "name": "Control de Sistemas No Lineales",
+      "area": "Robótica y control",
+      "research_line": "Control robusto y adaptativo",
+      "presentation": "Análisis y síntesis de controladores para sistemas no lineales con validación en banco de pruebas de péndulos y quadrotores.",
+      "requirements": "Haber cursado Señales y Sistemas o Control Clásico.",
+      "director_name": "Héctor Julián Mora Báez",
+      "verified": true,
+      "days_since_update": 60,
+      "call": {
+        "open": false,
+        "closes_in_days": -25,
+        "seats": 4
+      }
+    },
+    {
+      "name": "Drones y Sistemas Autónomos",
+      "area": "Robótica y control",
+      "research_line": "",
+      "presentation": "Plataformas aéreas no tripuladas para inspección de infraestructura y monitoreo ambiental.",
+      "requirements": "Interés en electrónica y programación embebida.",
+      "director_name": "Sandra Milena Cuervo Rojas",
+      "verified": false,
+      "days_since_update": 75,
+      "call": {
+        "open": false,
+        "closes_in_days": -30,
+        "seats": 3
+      }
+    },
+    {
+      "name": "Arquitecturas de Software Escalables",
+      "area": "Ingeniería de software",
+      "research_line": "Microservicios y observabilidad",
+      "presentation": "Estudio de patrones arquitectónicos para sistemas de alta disponibilidad, con prácticas de integración y despliegue continuos.",
+      "requirements": "Ingeniería de Software I aprobada y experiencia básica con Git.",
+      "director_name": "Julián David Ramírez Pinto",
+      "verified": true,
+      "days_since_update": 14,
+      "call": {
+        "open": true,
+        "closes_in_days": 8,
+        "seats": 3
+      }
+    },
+    {
+      "name": "Ingeniería de Software Educativo",
+      "area": "Ingeniería de software",
+      "research_line": "Herramientas digitales para aprendizaje de programación",
+      "presentation": "Desarrollo y evaluación de plataformas de aprendizaje de programación con retroalimentación automática.",
+      "requirements": "Programación web básica.",
+      "director_name": "Paola Andrea Vargas Soto",
+      "verified": false,
+      "days_since_update": 110,
+      "call": {
+        "open": false,
+        "closes_in_days": -40,
+        "seats": 4
+      }
+    },
+    {
+      "name": "Calidad y Pruebas de Software",
+      "area": "Ingeniería de software",
+      "research_line": "Pruebas automatizadas y mejora de procesos",
+      "presentation": "Técnicas de pruebas basadas en propiedades, análisis estático y métricas de calidad en proyectos de código abierto.",
+      "requirements": "Cualquier lenguaje de programación a nivel intermedio.",
+      "director_name": "Ricardo Alonso Peña Duarte",
+      "verified": true,
+      "days_since_update": 50,
+      "call": {
+        "open": false,
+        "closes_in_days": -18,
+        "seats": 3
+      }
+    },
+    {
+      "name": "Sistemas Distribuidos y Computación en la Nube",
+      "area": "Ingeniería de software",
+      "research_line": "Consenso, tolerancia a fallos y orquestación",
+      "presentation": "Implementación y análisis de protocolos de consenso y despliegues en contenedores sobre infraestructura en la nube.",
+      "requirements": "Sistemas Operativos y Redes aprobadas.",
+      "director_name": "Gloria Inés Beltrán Carrillo",
+      "verified": false,
+      "days_since_update": 80,
+      "call": {
+        "open": true,
+        "closes_in_days": -3,
+        "seats": 4
+      }
+    },
+    {
+      "name": "Internet de las Cosas y Redes Inalámbricas",
+      "area": "Redes y telecomunicaciones",
+      "research_line": "Redes de sensores de bajo consumo",
+      "presentation": "Diseño de redes LoRa y Zigbee para monitoreo ambiental en campus, con análisis de consumo energético.",
+      "requirements": "Redes de Computadores aprobada o en curso.",
+      "director_name": "Esteban Camilo Navarro León",
+      "verified": true,
+      "days_since_update": 28,
+      "call": {
+        "open": true,
+        "closes_in_days": 25,
+        "seats": 5
+      }
+    },
+    {
+      "name": "Seguridad en Redes y Criptografía",
+      "area": "Redes y telecomunicaciones",
+      "research_line": "Criptografía aplicada y detección de intrusiones",
+      "presentation": "Análisis de protocolos criptográficos y construcción de sistemas de detección de intrusiones con datos reales anonimizados.",
+      "requirements": "Matemáticas Discretas y Redes. Interés en seguridad informática.",
+      "director_name": "Natalia Rocío Zambrano Aya",
+      "verified": true,
+      "days_since_update": 42,
+      "call": {
+        "open": true,
+        "closes_in_days": 28,
+        "seats": 5
+      }
+    },
+    {
+      "name": "Energías Renovables y Microrredes",
+      "area": "Energía y sostenibilidad",
+      "research_line": "Integración de generación solar y almacenamiento",
+      "presentation": "Modelado y operación de microrredes con generación solar y baterías para comunidades rurales.",
+      "requirements": "Circuitos Eléctricos aprobado. Manejo de MATLAB o Python.",
+      "director_name": "Óscar Iván Montoya Salas",
+      "verified": true,
+      "days_since_update": 25,
+      "call": {
+        "open": true,
+        "closes_in_days": 40,
+        "seats": 4
+      }
+    },
+    {
+      "name": "Eficiencia Energética en Edificaciones",
+      "area": "Energía y sostenibilidad",
+      "research_line": "Simulación energética de edificios",
+      "presentation": "Evaluación del desempeño energético de edificaciones del campus y propuestas de mejora.",
+      "requirements": "Termodinámica o Fenómenos de Transporte.",
+      "director_name": "Diana Marcela Hurtado Lara",
+      "verified": false,
+      "days_since_update": 100,
+      "call": {
+        "open": false,
+        "closes_in_days": -50,
+        "seats": 3
+      }
+    },
+    {
+      "name": "Hidrógeno Verde y Almacenamiento",
+      "area": "Energía y sostenibilidad",
+      "research_line": "Electrólisis y celdas de combustible",
+      "presentation": "Estudio experimental de electrolizadores y celdas de combustible tipo PEM para almacenamiento de energía.",
+      "requirements": "Química General y disposición para trabajo de laboratorio.",
+      "director_name": "Fabián Leonardo Cárdenas Mesa",
+      "verified": false,
+      "days_since_update": 210,
+      "call": {
+        "open": false,
+        "closes_in_days": -90,
+        "seats": 2
+      }
+    },
+    {
+      "name": "Instrumentación Biomédica",
+      "area": "Bioingeniería",
+      "research_line": "Sensores y adquisición de señales fisiológicas",
+      "presentation": "Diseño de instrumentación de bajo costo para señales ECG, EMG y respiración, con procesamiento digital.",
+      "requirements": "Electrónica Análoga y Procesamiento de Señales.",
+      "director_name": "Mónica Patricia Villamizar Cruz",
+      "verified": true,
+      "days_since_update": 18,
+      "call": {
+        "open": true,
+        "closes_in_days": 15,
+        "seats": 3
+      },
+      "contact": {
+        "phone": "601 555 0177",
+        "whatsapp": null
+      }
+    },
+    {
+      "name": "Biomecánica y Rehabilitación",
+      "area": "Bioingeniería",
+      "research_line": "Prótesis y exoesqueletos de bajo costo",
+      "presentation": "Modelado biomecánico y prototipado de dispositivos de rehabilitación de miembro superior.",
+      "requirements": "Mecánica de Sólidos o Dinámica.",
+      "director_name": "Iván Darío Cortés Ardila",
+      "verified": true,
+      "days_since_update": 70,
+      "call": {
+        "open": false,
+        "closes_in_days": -12,
+        "seats": 3
+      }
+    },
+    {
+      "name": "Analítica de Datos para Movilidad Urbana",
+      "area": "Ciencia de datos",
+      "research_line": "Análisis de transporte público y tráfico",
+      "presentation": "Uso de datos abiertos de transporte de Bogotá para estimar demanda, tiempos de viaje y equidad de acceso.",
+      "requirements": "Estadística y Python (pandas). Deseable SQL.",
+      "director_name": "Adriana Lucía Roa Montaña",
+      "verified": true,
+      "days_since_update": 22,
+      "call": {
+        "open": true,
+        "closes_in_days": 35,
+        "seats": 6
+      }
+    },
+    {
+      "name": "Minería de Datos Educativos",
+      "area": "Ciencia de datos",
+      "research_line": "Analítica del aprendizaje",
+      "presentation": "Análisis de trayectorias académicas agregadas y anónimas para identificar factores de permanencia estudiantil.",
+      "requirements": "Estadística y Python.",
+      "director_name": "Jorge Enrique Linares Pardo",
+      "verified": false,
+      "days_since_update": 130,
+      "call": {
+        "open": false,
+        "closes_in_days": -35,
+        "seats": 3
+      }
+    },
+    {
+      "name": "Sistemas de Información Geográfica",
+      "area": "Ciencia de datos",
+      "research_line": "Análisis espacial y teledetección",
+      "presentation": "Procesamiento de imágenes satelitales y modelado espacial para gestión del riesgo en la Sabana de Bogotá.",
+      "requirements": "Interés en cartografía y programación.",
+      "director_name": "Ximena Alejandra Bustos Neira",
+      "verified": false,
+      "days_since_update": 195,
+      "call": {
+        "open": false,
+        "closes_in_days": -60,
+        "seats": 3
+      }
+    },
+    {
+      "name": "Diseño de Sistemas Embebidos",
+      "area": "Electrónica",
+      "research_line": "Microcontroladores y sistemas en tiempo real",
+      "presentation": "Desarrollo de firmware y hardware para sistemas embebidos con sistemas operativos de tiempo real.",
+      "requirements": "Electrónica Digital y programación en C.",
+      "director_name": "Wilson Andrés Prada Sierra",
+      "verified": true,
+      "days_since_update": 30,
+      "call": {
+        "open": true,
+        "closes_in_days": 18,
+        "seats": 4
+      }
+    },
+    {
+      "name": "Electrónica de Potencia",
+      "area": "Electrónica",
+      "research_line": "Convertidores y accionamientos",
+      "presentation": "Diseño de convertidores CC-CC y cargadores para vehículos eléctricos ligeros.",
+      "requirements": "Electrónica Análoga aprobada.",
+      "director_name": "Liliana Esperanza Gaitán Rey",
+      "verified": true,
+      "days_since_update": 58,
+      "call": {
+        "open": false,
+        "closes_in_days": -22,
+        "seats": 3
+      }
+    },
+    {
+      "name": "Materiales Compuestos Sostenibles",
+      "area": "Materiales",
+      "research_line": "Compuestos con fibras naturales",
+      "presentation": "Caracterización mecánica de compuestos reforzados con fibras naturales colombianas.",
+      "requirements": "Ciencia de Materiales o similar. Trabajo de laboratorio.",
+      "director_name": "Camilo Ernesto Rivera Torres",
+      "verified": false,
+      "days_since_update": 90,
+      "call": {
+        "open": true,
+        "closes_in_days": 45,
+        "seats": 3
+      }
+    },
+    {
+      "name": "Nanomateriales y Superficies",
+      "area": "Materiales",
+      "research_line": "Recubrimientos funcionales",
+      "presentation": "Síntesis y caracterización de recubrimientos a escala nanométrica para protección contra la corrosión.",
+      "requirements": "",
+      "director_name": "Teresa Isabel Londoño Páez",
+      "verified": false,
+      "days_since_update": 230,
+      "call": {
+        "open": false,
+        "closes_in_days": -100,
+        "seats": 2
+      }
+    },
+    {
+      "name": "Estructuras Sismorresistentes",
+      "area": "Estructuras y construcción",
+      "research_line": "Comportamiento sísmico de edificaciones",
+      "presentation": "Análisis dinámico y ensayos de mesa vibratoria en modelos a escala de estructuras en concreto.",
+      "requirements": "Análisis Estructural aprobado.",
+      "director_name": "Gustavo Adolfo Mendoza Cely",
+      "verified": true,
+      "days_since_update": 16,
+      "call": {
+        "open": true,
+        "closes_in_days": 10,
+        "seats": 2
+      }
+    },
+    {
+      "name": "Construcción Sostenible con Guadua",
+      "area": "Estructuras y construcción",
+      "research_line": "Diseño estructural con guadua",
+      "presentation": "Estudio de uniones y elementos estructurales en guadua para vivienda de bajo impacto ambiental.",
+      "requirements": "Mecánica de Materiales y gusto por el trabajo de campo.",
+      "director_name": "Rosa Elena Acosta Mejía",
+      "verified": false,
+      "days_since_update": 85,
+      "call": {
+        "open": false,
+        "closes_in_days": -45,
+        "seats": 3
+      }
+    }
+  ],
+  "students": [
+    "Valentina Rojas",
+    "Samuel Pardo",
+    "Laura Camacho",
+    "Daniel Herrera",
+    "Mariana Ruiz",
+    "Sebastián Gómez",
+    "Isabela Cortés",
+    "Nicolás Vega",
+    "Juliana Peña",
+    "Tomás Acevedo",
+    "Sara Montoya",
+    "Felipe Duarte",
+    "Camila Beltrán",
+    "Mateo Salazar",
+    "Daniela Ortiz",
+    "Emilio Castaño",
+    "Paula Mejía",
+    "Gabriel Ardila",
+    "Luciana Rincón",
+    "Santiago Lozano",
+    "Manuela Prieto",
+    "Joaquín Ferrer",
+    "Antonia Quiroga",
+    "Alejandro Soto",
+    "Renata Villa",
+    "Maximiliano Cano",
+    "Salomé Barrera",
+    "Diego Hernández",
+    "Ximena Parra",
+    "Lorenzo Medina",
+    "Catalina Rey",
+    "Andrés Cifuentes"
+  ],
+  "programs": [
+    "Ingeniería de Sistemas y Computación",
+    "Ingeniería Electrónica",
+    "Ingeniería Mecatrónica",
+    "Ingeniería Civil",
+    "Ingeniería Industrial",
+    "Ingeniería Eléctrica",
+    "Ingeniería Química",
+    "Ingeniería Mecánica"
+  ]
+}

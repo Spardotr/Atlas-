@@ -1,0 +1,66 @@
+from dataclasses import replace
+
+import pytest
+from flask import session
+
+from app import create_app
+from app.config import Config, ConfigError
+
+
+def test_config_requires_database_url():
+    with pytest.raises(ConfigError, match="DATABASE_URL"):
+        Config.from_env({})
+
+
+def test_config_reads_environment_variables():
+    config = Config.from_env(
+        {
+            "DATABASE_URL": "postgresql://atlas@db/atlas",
+            "SECRET_KEY": "secret",
+            "SESSION_COOKIE_SECURE": "false",
+            "ALLOWED_EMAIL_DOMAIN": "UNAL.edu.co",
+            "VICE_DEAN_EMAILS": " Vicedecanatura@UNAL.edu.co, otra@unal.edu.co ,",
+            "SMTP_PORT": "1025",
+            "SMTP_USER": "",
+        }
+    )
+    assert config.database_url == "postgresql://atlas@db/atlas"
+    assert config.secret_key == "secret"
+    assert config.session_cookie_secure is False
+    assert config.allowed_email_domain == "unal.edu.co"
+    assert config.vice_dean_emails == frozenset({"vicedecanatura@unal.edu.co", "otra@unal.edu.co"})
+    assert config.smtp_port == 1025
+    assert config.smtp_user is None
+
+
+def test_config_session_cookie_is_secure_by_default():
+    assert Config.from_env({"DATABASE_URL": "postgresql://x"}).session_cookie_secure is True
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("SESSION_COOKIE_SECURE", "quizás"), ("SMTP_PORT", "smtp"), ("DB_POOL_TIMEOUT", "rápido")],
+)
+def test_config_rejects_invalid_values(name, value):
+    with pytest.raises(ConfigError, match=name):
+        Config.from_env({"DATABASE_URL": "postgresql://x", name: value})
+
+
+def test_create_app_requires_secret_key(config, db):
+    with pytest.raises(ConfigError, match="SECRET_KEY"):
+        create_app(replace(config, secret_key=None), database=db)
+
+
+def test_session_cookie_is_httponly_secure_and_samesite_lax(config, db):
+    app = create_app(replace(config, session_cookie_secure=True), database=db)
+
+    @app.get("/api/v1/_test/session")
+    def start_session():
+        session["probe"] = True
+        return {}
+
+    cookie = app.test_client().get("/api/v1/_test/session").headers["Set-Cookie"]
+    assert cookie.startswith("atlas_session=")
+    assert "HttpOnly" in cookie
+    assert "Secure" in cookie
+    assert "SameSite=Lax" in cookie

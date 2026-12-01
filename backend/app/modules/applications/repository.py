@@ -1,0 +1,100 @@
+"""SQL for application. Only the applications module reads or writes this table."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from psycopg import Connection
+
+COLUMNS = """
+    a.id, a.number, a.call_id, a.student_id, a.consent_id, a.availability, a.motivation, a.status,
+    a.submitted_at, a.decided_at, a.decided_by
+"""
+OPEN_STATUSES = ("submitted", "in_review")
+ACTIVE_STATUSES = ("submitted", "in_review", "accepted")
+
+
+def next_number(conn: Connection, year: int) -> str:
+    return conn.execute("SELECT next_application_number(%s::integer) AS number", (year,)).fetchone()["number"]
+
+
+def insert(
+    conn: Connection,
+    *,
+    number: str,
+    call_id: UUID,
+    student_id: UUID,
+    consent_id: UUID,
+    availability: str,
+    motivation: str | None,
+    submitted_at: datetime,
+) -> dict[str, Any]:
+    return conn.execute(
+        f"""
+        INSERT INTO application AS a (number, call_id, student_id, consent_id, availability, motivation, submitted_at)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        RETURNING {COLUMNS}
+        """,
+        (number, call_id, student_id, consent_id, availability, motivation, submitted_at),
+    ).fetchone()
+
+
+def has_active(conn: Connection, call_id: UUID, student_id: UUID) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM application WHERE call_id = %s AND student_id = %s AND status = ANY(%s)",
+            (call_id, student_id, list(ACTIVE_STATUSES)),
+        ).fetchone()
+        is not None
+    )
+
+
+def get(conn: Connection, application_id: UUID, *, lock: bool = False) -> dict[str, Any] | None:
+    suffix = " FOR UPDATE" if lock else ""
+    return conn.execute(f"SELECT {COLUMNS} FROM application a WHERE a.id = %s{suffix}", (application_id,)).fetchone()
+
+
+def for_student(conn: Connection, student_id: UUID) -> list[dict[str, Any]]:
+    return conn.execute(
+        f"SELECT {COLUMNS} FROM application a WHERE a.student_id = %s ORDER BY a.submitted_at DESC", (student_id,)
+    ).fetchall()
+
+
+def for_calls(conn: Connection, call_ids: Iterable[UUID]) -> list[dict[str, Any]]:
+    """In order of arrival. Atlas never ranks applications (HU-19)."""
+    return conn.execute(
+        f"SELECT {COLUMNS} FROM application a WHERE a.call_id = ANY(%s) ORDER BY a.submitted_at, a.number",
+        (list(call_ids),),
+    ).fetchall()
+
+
+def accepted_counts(conn: Connection, call_ids: Iterable[UUID]) -> dict[UUID, int]:
+    rows = conn.execute(
+        "SELECT call_id, count(*) AS n FROM application WHERE call_id = ANY(%s) AND status = 'accepted' GROUP BY call_id",
+        (list(call_ids),),
+    ).fetchall()
+    return {row["call_id"]: row["n"] for row in rows}
+
+
+def decide(conn: Connection, application_id: UUID, *, status: str, decided_by: UUID, at: datetime) -> None:
+    conn.execute(
+        "UPDATE application SET status = %s, decided_by = %s, decided_at = %s WHERE id = %s",
+        (status, decided_by, at, application_id),
+    )
+
+
+def withdraw_open_for_student(conn: Connection, student_id: UUID) -> int:
+    return conn.execute(
+        "UPDATE application SET status = 'withdrawn' WHERE student_id = %s AND status = ANY(%s)",
+        (student_id, list(OPEN_STATUSES)),
+    ).rowcount
+
+
+def erase_answers_of_student(conn: Connection, student_id: UUID) -> None:
+    conn.execute(
+        "UPDATE application SET availability = NULL, motivation = NULL WHERE student_id = %s",
+        (student_id,),
+    )

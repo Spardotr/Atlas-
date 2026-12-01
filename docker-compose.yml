@@ -1,0 +1,89 @@
+# Local development: PostgreSQL, the backend API, the outbox worker and Mailpit.
+#   docker compose up --build
+#   docker compose run --rm backend pytest
+# API: http://localhost:8000/api/v1 · Test emails: http://localhost:8025
+# Values below are for local use only. Real secrets go in .env (see .env.example), never here.
+
+name: atlas
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql://atlas:atlas@db:5432/atlas
+  SECRET_KEY: local-development-only-not-a-secret
+  SESSION_COOKIE_SECURE: "false"
+  PUBLIC_BASE_URL: http://localhost:5173
+  DEV_LOGIN_ENABLED: "true"
+  VICE_DEAN_EMAILS: vicedecanatura.demo@unal.edu.co
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  SMTP_FROM: Atlas <no-reply@atlas.localhost>
+
+x-backend: &backend
+  build:
+    context: ./backend
+    args:
+      INSTALL_DEV: "true"
+  env_file:
+    - path: .env
+      required: false
+  volumes:
+    - ./backend:/app
+  depends_on:
+    db:
+      condition: service_healthy
+    mailpit:
+      condition: service_started
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: atlas
+      POSTGRES_PASSWORD: atlas
+      POSTGRES_DB: atlas
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlas -d atlas"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+  backend:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      PORT: "8000"
+      GUNICORN_CMD_ARGS: --reload
+    ports:
+      - "8000:8000"
+
+  worker:
+    <<: *backend
+    command: python -m app.modules.notifications.worker
+    environment:
+      <<: *backend-env
+      WORKER_POLL_SECONDS: "2"
+
+  # The Railway frontend image (Caddy + build:api), to try the deployed setup locally:
+  #   docker compose --profile frontend up --build   →   http://localhost:8080
+  frontend:
+    profiles: ["frontend"]
+    build: .
+    environment:
+      PORT: "8080"
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "8080:8080"
+    depends_on:
+      - backend
+
+volumes:
+  db-data:

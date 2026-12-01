@@ -1,0 +1,110 @@
+"""Phase 1: initial load of records from CSV (TH-01)."""
+
+import io
+
+import pytest
+
+from tests.factories import make_director, make_student, make_vice_dean, sign_in
+
+HEADER = "name,area,research_group,director_email,director_name,presentation,research_lines,phone,whatsapp\n"
+CSV = HEADER + (
+    "Robótica Móvil,Robótica y control,GIRA,MSalcedo@unal.edu.co,Martín Salcedo,Robots autónomos,Navegación|Control,601 555 0142,300 555 0142\n"
+    "Visión por Computador,Inteligencia artificial,GIVC,cortega@unal.edu.co,Camila Ortega,,Percepción 3D,,\n"
+)
+
+
+@pytest.fixture
+def vice_dean_client(app, conn):
+    return sign_in(app.test_client(), make_vice_dean(conn)["id"])
+
+
+def _upload(client, text, filename="fichas.csv"):
+    return client.post(
+        "/api/v1/admin/seedbeds/import",
+        data={"file": (io.BytesIO(text.encode("utf-8")), filename)},
+        content_type="multipart/form-data",
+    )
+
+
+def _records(conn):
+    return conn.execute(
+        "SELECT name, area, research_group, director_email, phone, whatsapp, record_status, presentation "
+        "FROM seedbed ORDER BY name"
+    ).fetchall()
+
+
+def test_th01_each_record_has_name_area_group_and_director_email(vice_dean_client, conn):
+    response = _upload(vice_dean_client, CSV)
+
+    assert response.status_code == 200
+    assert response.get_json() == {"total": 2, "created": 2, "updated": 0, "unchanged": 0}
+    assert [(r["name"], r["area"], r["research_group"], r["director_email"]) for r in _records(conn)] == [
+        ("Robótica Móvil", "Robótica y control", "GIRA", "msalcedo@unal.edu.co"),
+        ("Visión por Computador", "Inteligencia artificial", "GIVC", "cortega@unal.edu.co"),
+    ]
+    lines = conn.execute("SELECT name FROM research_line ORDER BY name").fetchall()
+    assert [line["name"] for line in lines] == ["Control", "Navegación", "Percepción 3D"]
+
+
+def test_th01_no_record_gets_phone_or_whatsapp(vice_dean_client, conn):
+    _upload(vice_dean_client, CSV)
+
+    assert {(r["phone"], r["whatsapp"]) for r in _records(conn)} == {(None, None)}
+
+
+def test_th01_every_imported_record_is_preloaded(vice_dean_client, conn):
+    _upload(vice_dean_client, CSV)
+
+    assert {r["record_status"] for r in _records(conn)} == {"preloaded"}
+
+
+def test_th01_a_new_load_keeps_what_the_director_edited(app, vice_dean_client, conn):
+    _upload(vice_dean_client, CSV)
+    seedbed = conn.execute("SELECT id FROM seedbed WHERE name = 'Robótica Móvil'").fetchone()["id"]
+    director = conn.execute("INSERT INTO app_user (email, role) VALUES ('msalcedo@unal.edu.co', 'director') RETURNING id").fetchone()["id"]
+    sign_in(app.test_client(), director).patch(f"/api/v1/seedbeds/{seedbed}", json={"presentation": "Texto del director"})
+    sign_in(app.test_client(), director).post(f"/api/v1/seedbeds/{seedbed}/verification")
+
+    updated = CSV.replace("GIRA", "GIRA-UN").replace("Robots autónomos", "Texto institucional")
+    response = _upload(vice_dean_client, updated)
+
+    assert response.get_json()["updated"] == 1
+    record = conn.execute(
+        "SELECT research_group, presentation, record_status FROM seedbed WHERE id = %s", (seedbed,)
+    ).fetchone()
+    assert record == {"research_group": "GIRA-UN", "presentation": "Texto del director", "record_status": "verified"}
+
+
+def test_th01_an_invalid_row_saves_nothing_and_names_the_line_and_field(vice_dean_client, conn):
+    bad = CSV + "Astronomía,Astrología,GAS,astro@unal.edu.co,,,,,\n,Materiales,GM,,,,,,\n"
+
+    response = _upload(vice_dean_client, bad)
+
+    assert response.status_code == 422
+    body = response.get_json()
+    assert body["code"] == "invalid_csv"
+    assert body["field"] == "area"
+    assert {(d["line"], d["field"]) for d in body["details"]} == {(4, "area"), (5, "name"), (5, "director_email")}
+    assert _records(conn) == []
+
+
+def test_th01_accepts_semicolon_separated_files_from_spreadsheets(vice_dean_client, conn):
+    response = _upload(vice_dean_client, "﻿" + CSV.replace(",", ";"))
+
+    assert response.status_code == 200
+    assert len(_records(conn)) == 2
+
+
+def test_th01_requires_the_mandatory_columns(vice_dean_client):
+    response = _upload(vice_dean_client, "name,area\nX,Materiales\n")
+
+    assert response.status_code == 422
+    assert response.get_json()["field"] == "research_group"
+
+
+def test_th01_only_the_vice_dean_imports(app, conn):
+    for user in (make_student(conn), make_director(conn)):
+        assert _upload(sign_in(app.test_client(), user["id"]), CSV).status_code == 403
+    assert _upload(app.test_client(), CSV).status_code == 401
+    imported = conn.execute("SELECT count(*) AS n FROM seedbed WHERE research_group IN ('GIRA', 'GIVC')").fetchone()
+    assert imported["n"] == 0

@@ -1,4 +1,4 @@
-# Frontend service (Railway and `docker compose --profile frontend up`).
+# Frontend service (Railway and `docker compose up`).
 # PORT is set by Railway. BACKEND_URL is the backend's private address, for example
 # http://backend.railway.internal:8000 (Railway) or http://backend:8000 (docker compose).
 {

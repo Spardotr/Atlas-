@@ -1,7 +1,8 @@
-# Local development: PostgreSQL, the backend API, the outbox worker and Mailpit.
-#   docker compose up --build
+# Local development: the whole app as it runs on Railway, plus Mailpit for the emails.
+#   docker compose up --build                 → app: http://localhost:8080 · Swagger: http://localhost:8080/api/v1/docs
 #   docker compose run --rm backend pytest
-# API: http://localhost:8000/api/v1 · Test emails: http://localhost:8025
+# A new database comes up with the prototype's demo data (seed service). Start over: docker compose down -v
+# API without the frontend: http://localhost:8000/api/v1 · Test emails: http://localhost:8025
 # Values below are for local use only. Real secrets go in .env (see .env.example), never here.
 
 name: atlas
@@ -10,8 +11,10 @@ x-backend-env: &backend-env
   DATABASE_URL: postgresql://atlas:atlas@db:5432/atlas
   SECRET_KEY: local-development-only-not-a-secret
   SESSION_COOKIE_SECURE: "false"
-  PUBLIC_BASE_URL: http://localhost:5173
+  # The app at :8080 (frontend service). Links in emails point here.
+  PUBLIC_BASE_URL: http://localhost:8080
   DEV_LOGIN_ENABLED: "true"
+  API_DOCS_ENABLED: "true"
   VICE_DEAN_EMAILS: vicedecanatura.demo@unal.edu.co
   SMTP_HOST: mailpit
   SMTP_PORT: "1025"
@@ -72,10 +75,16 @@ services:
       <<: *backend-env
       WORKER_POLL_SECONDS: "2"
 
-  # The Railway frontend image (Caddy + build:api), to try the deployed setup locally:
-  #   docker compose --profile frontend up --build   →   http://localhost:8080
+  # Runs once per `up` and exits: loads the demo data only if the database has no seedbeds.
+  seed:
+    <<: *backend
+    command: sh -c "python migrations/migrate.py && python -m seeds.demo --if-empty"
+    environment:
+      <<: *backend-env
+
+  # The frontend image that Railway deploys: Caddy serves the build (npm run build:api) and
+  # forwards /api to the backend. For hot reload while editing the frontend, use npm run dev:api (:5173).
   frontend:
-    profiles: ["frontend"]
     build: ./frontend
     environment:
       PORT: "8080"
@@ -83,7 +92,10 @@ services:
     ports:
       - "8080:8080"
     depends_on:
-      - backend
+      backend:
+        condition: service_started
+      seed:
+        condition: service_completed_successfully
 
 volumes:
   db-data:

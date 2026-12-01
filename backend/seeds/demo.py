@@ -4,7 +4,9 @@
 
 Dates are relative to the day it runs, like in the prototype: calls close in N days, records were
 updated N days ago. It refuses to run if the database already has seedbeds (to start over locally:
-docker compose down -v). Demo accounts, through POST /api/v1/auth/dev-login:
+docker compose down -v). With --if-empty, that case is not an error: docker compose runs it that way
+on every start, so a new local database comes up with the demo data. Demo accounts, through
+POST /api/v1/auth/dev-login:
     estudiante.demo@unal.edu.co      student
     director.demo@unal.edu.co        director of "Robótica y Control Móvil"
     director2.demo@unal.edu.co       director of "Aprendizaje Automático Aplicado"
@@ -59,7 +61,12 @@ def at_bogota(day: date, hour: int = 10, minute: int = 15) -> datetime:
     return datetime.combine(day, time(hour, minute), tzinfo=BOGOTA)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    unknown = [arg for arg in args if arg != "--if-empty"]
+    if unknown:
+        print(f"Opción desconocida: {' '.join(unknown)}. Uso: python -m seeds.demo [--if-empty]", file=sys.stderr)
+        return 2
     conninfo = os.environ.get("DATABASE_URL", "").strip()
     if not conninfo:
         print("DATABASE_URL no está definida.", file=sys.stderr)
@@ -69,7 +76,7 @@ def main() -> int:
     with psycopg.connect(conninfo, row_factory=dict_row) as conn, conn.transaction():
         if conn.execute("SELECT count(*) AS n FROM seedbed").fetchone()["n"]:
             print("La base ya tiene fichas: no cargo datos de demostración. Para empezar de cero: docker compose down -v")
-            return 1
+            return 0 if "--if-empty" in args else 1
         seedbeds = load_seedbeds(conn, today)
         submissions = plan_applications(seedbeds, today)
         current_calls = load_calls(conn, seedbeds, submissions, today, current)

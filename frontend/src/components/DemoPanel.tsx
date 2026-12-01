@@ -93,7 +93,7 @@ export default function DemoPanel() {
                 </button>
               ) : (
                 <p className="text-xs text-unal-gris-oscuro">
-                  Datos de demostración en PostgreSQL. Para reiniciarlos: <code>docker compose down -v</code> y <code>python -m seeds.demo</code>.
+                  Datos de demostración en PostgreSQL. Para reiniciarlos: <code>docker compose down -v</code> y <code>docker compose up</code>.
                 </p>
               )}
             </div>

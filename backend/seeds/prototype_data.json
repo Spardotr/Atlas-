@@ -1,5 +1,5 @@
 {
-  "_source": "Datos ficticios del prototipo del Hito 2 (src/data/seed.ts).",
+  "_source": "Datos ficticios del prototipo del Hito 2 (frontend/src/data/seed.ts).",
   "seedbeds": [
     {
       "name": "Robótica y Control Móvil",

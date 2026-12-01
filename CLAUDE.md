@@ -13,7 +13,7 @@ La fuente de verdad del alcance es el backlog del Hito 1 (sección 4.4) y la arq
 - **Permisos en el servidor:** cada ruta verifica rol y propiedad en la capa de servicio. La interfaz puede ocultar botones, pero nunca es la única barrera.
 - **Datos personales:** ningún campo sensible (salud, creencias, origen, etc.). No escribas nombres ni correos en logs. Los indicadores solo exponen cifras agregadas.
 - **Secretos:** nunca en el repositorio. Todo va por variables de entorno documentadas en `.env.example`.
-- **Infraestructura:** todo se despliega en Railway: frontend, backend, worker y base de datos. No cambies servicios ni variables de Railway sin avisar al equipo. El prototipo del Hito 2 en Vercel (`atlas-sisinfo.vercel.app`) es una entrega evaluada: no lo borres ni cambies su configuración.
+- **Infraestructura:** todo se despliega en Railway: frontend, backend, worker y base de datos. No cambies servicios ni variables de Railway sin avisar al equipo. El prototipo del Hito 2 en Vercel (`atlas-sisinfo.vercel.app`) es una entrega evaluada: no lo borres ni cambies su configuración. El `vercel.json` de la raíz lo construye desde `frontend/` con datos simulados.
 - **Datos de demostración:** mientras no haya datos reales, la base se llena con los datos ficticios del prototipo (`backend/seeds/`). Nunca los mezcles con datos reales.
 
 ## Forma de trabajo
@@ -30,20 +30,23 @@ Todas las fases se desarrollan y se prueban en local con Docker Compose. Una fas
 | Correo | SMTP; en local, Mailpit | Proveedor por definir |
 | Autenticación | Google Workspace con OpenID Connect (Authlib) | — |
 
-El frontend tiene dos fuentes de datos detrás de la misma interfaz `useStore()` (`src/storeContext.ts`). Con `npm run dev` y `npm run build` usa los datos simulados de `src/store.tsx`, que es lo que publica Vercel para el prototipo del Hito 2 y lo que usan las pruebas de flujos. Con `npm run dev:api` y `npm run build:api` (`.env.api` define `VITE_DATA_SOURCE=api`) usa la API a través de `src/api/`; es lo que se despliega en Railway.
+El frontend tiene dos fuentes de datos detrás de la misma interfaz `useStore()` (`frontend/src/storeContext.ts`). Con `npm run dev` y `npm run build` usa los datos simulados de `frontend/src/store.tsx`, que es lo que publica Vercel para el prototipo del Hito 2 y lo que usan las pruebas de flujos. Con `npm run dev:api` y `npm run build:api` (`frontend/.env.api` define `VITE_DATA_SOURCE=api`) usa la API a través de `frontend/src/api/`; es lo que se despliega en Railway.
 
 ## Estructura del repositorio
 
-El frontend existente se queda donde está. El backend vive en `backend/`.
+El frontend vive en `frontend/` y el backend en `backend/`. En la raíz quedan el informe del Hito 2 (`README.md`, `docs/`), `docker-compose.yml` y `vercel.json`.
 
 ```text
 .
 ├── docker-compose.yml             # local: db, backend, worker, mailpit (+ frontend con --profile frontend)
 ├── .env.example
-├── .env.api                       # VITE_DATA_SOURCE=api para dev:api y build:api (sin secretos)
-├── Dockerfile                     # frontend: build de Vite servido por Caddy
-├── Caddyfile                      # archivos estáticos + proxy de /api al backend
-├── src/                           # frontend React; src/api/ habla con el backend, src/store.tsx es el modo simulado
+├── vercel.json                    # prototipo del Hito 2: construye frontend/ con datos simulados
+├── frontend/
+│   ├── Dockerfile                 # Railway: build de Vite servido por Caddy
+│   ├── Caddyfile                  # archivos estáticos + proxy de /api al backend
+│   ├── .env.api                   # VITE_DATA_SOURCE=api para dev:api y build:api (sin secretos)
+│   ├── package.json
+│   └── src/                       # React; src/api/ habla con el backend, src/store.tsx es el modo simulado
 └── backend/
     ├── Dockerfile
     ├── entrypoint.sh              # runs migrations, then gunicorn on $PORT
@@ -78,9 +81,9 @@ docker compose run --rm backend python migrations/migrate.py # migraciones
 docker compose run --rm backend python -m seeds.demo         # datos de demostración (base vacía)
 docker compose down -v                                       # borra la base local para empezar de cero
 docker compose --profile frontend up --build                 # además, el frontend tal como corre en Railway: http://localhost:8080
-npm install && npm run dev:api                               # frontend conectado: http://localhost:5173
-npm run dev                                                  # frontend con datos simulados (prototipo)
-npm test                                                     # pruebas del frontend
+cd frontend && npm install && npm run dev:api               # frontend conectado: http://localhost:5173
+cd frontend && npm run dev                                   # frontend con datos simulados (prototipo)
+cd frontend && npm test                                      # pruebas del frontend
 ```
 
 - API local: `http://localhost:8000/api/v1`. Vite reenvía `/api` desde el puerto 5173.
@@ -304,7 +307,7 @@ Calcula los indicadores con vistas SQL en el esquema `analytics`. Ninguna vista 
 
 ### Fase 7. Frontend conectado
 
-- `src/api/` habla con el backend y traduce las claves JSON en inglés a los tipos del frontend. Las pantallas no cambian de comportamiento.
+- `frontend/src/api/` habla con el backend y traduce las claves JSON en inglés a los tipos del frontend. Las pantallas no cambian de comportamiento.
 - Los datos de demostración viven en PostgreSQL (`backend/seeds/`), no en el frontend.
 - El inicio de sesión usa Google; en local, el panel de demostración entra con `POST /auth/dev-login`.
 - Lo que la API del MVP no cubre (logo, sitio web, retirar postulación, marca de leída) se oculta en modo API.
@@ -327,7 +330,7 @@ Todo vive en un proyecto de Railway. Pruebas y UAT son dos *environments* del mi
 | `postgres` | Plantilla PostgreSQL de Railway | — |
 | `backend` | Este repositorio, *Root Directory* `/backend` (Dockerfile) | Healthcheck `/api/v1/health`. Sin dominio público: solo lo alcanza el frontend por la red privada. |
 | `worker` | Mismo repositorio y *Root Directory* que `backend` | Comando de inicio `python -m app.modules.notifications.worker`. Necesita `SMTP_HOST` y `SMTP_FROM`. |
-| `frontend` | Este repositorio, *Root Directory* `/` (`Dockerfile` y `Caddyfile` de la raíz) | Dominio público. `BACKEND_URL=http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:${{backend.PORT}}`. Caddy sirve el build y reenvía `/api/*`. |
+| `frontend` | Este repositorio, *Root Directory* `/frontend` (`Dockerfile` y `Caddyfile`) | Dominio público. `BACKEND_URL=http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:${{backend.PORT}}`. Caddy sirve el build y reenvía `/api/*`. |
 
 - **Puerto:** el backend escucha en `[::]:$PORT` (IPv4 e IPv6, necesario para la red privada de Railway). Nunca fijes el puerto en el código; en Railway define `PORT=8000` como variable del backend para que el frontend lo encuentre.
 - **Migraciones:** corren en `entrypoint.sh`, al arrancar el backend. La red privada no está disponible durante el build.

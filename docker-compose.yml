@@ -76,7 +76,7 @@ services:
   #   docker compose --profile frontend up --build   →   http://localhost:8080
   frontend:
     profiles: ["frontend"]
-    build: .
+    build: ./frontend
     environment:
       PORT: "8080"
       BACKEND_URL: http://backend:8000

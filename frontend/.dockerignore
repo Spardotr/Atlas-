@@ -1,0 +1,6 @@
+# Build context of the frontend image (frontend/Dockerfile).
+node_modules
+dist
+.env
+.env.*
+!.env.api

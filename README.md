@@ -42,7 +42,7 @@ Bogotá, Colombia
 
 - **Modo evaluación** (botón abajo a la izquierda): cambia de cuenta de demostración en un clic, muestra los correos simulados, reinicia los datos y marca sobre la pantalla qué historia de usuario cumple cada componente.
 - **/evaluacion**: lista las 22 historias Must con su pantalla; «Abrir» entra con la cuenta adecuada.
-- **En local:** `npm install` y `npm run dev` (http://localhost:5173). `npm test` ejecuta las 26 pruebas automáticas.
+- **En local:** en la carpeta `frontend/`, `npm install` y `npm run dev` (http://localhost:5173). `npm test` ejecuta las 26 pruebas automáticas.
 
 ## Anexos
 

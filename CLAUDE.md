@@ -38,9 +38,10 @@ El frontend vive en `frontend/` y el backend en `backend/`. En la raíz quedan e
 
 ```text
 .
-├── docker-compose.yml             # local: db, backend, worker, mailpit (+ frontend con --profile frontend)
+├── docker-compose.yml             # local: la app completa (frontend, backend, worker, db, Mailpit) y los datos de demostración
 ├── .env.example
 ├── vercel.json                    # prototipo del Hito 2: construye frontend/ con datos simulados
+├── bruno/                         # colección de Bruno: el flujo completo del MVP contra la app local
 ├── frontend/
 │   ├── Dockerfile                 # Railway: build de Vite servido por Caddy
 │   ├── Caddyfile                  # archivos estáticos + proxy de /api al backend
@@ -56,6 +57,7 @@ El frontend vive en `frontend/` y el backend en `backend/`. En la raíz quedan e
     │   ├── __init__.py            # app factory and dependency wiring
     │   ├── config.py              # reads environment variables
     │   ├── shared/                # db pool, errors, auth decorators, clock
+    │   ├── api_docs/              # openapi.yaml and Swagger UI (GET /api/v1/docs)
     │   └── modules/
     │       ├── identity/          # routes.py, service.py, repository.py, providers/
     │       ├── catalog/
@@ -75,19 +77,22 @@ Cada módulo tiene tres capas: `routes.py` traduce HTTP, `service.py` aplica reg
 ## Comandos
 
 ```bash
-docker compose up --build                                    # db, backend, worker y Mailpit
+docker compose up --build                                    # la app completa, como en Railway: http://localhost:8080
 docker compose run --rm backend pytest                       # pruebas contra PostgreSQL real
 docker compose run --rm backend python migrations/migrate.py # migraciones
-docker compose run --rm backend python -m seeds.demo         # datos de demostración (base vacía)
-docker compose down -v                                       # borra la base local para empezar de cero
-docker compose --profile frontend up --build                 # además, el frontend tal como corre en Railway: http://localhost:8080
-cd frontend && npm install && npm run dev:api               # frontend conectado: http://localhost:5173
+docker compose down -v                                       # borra la base local; el siguiente up la vuelve a llenar
+cd frontend && npm install && npm run dev:api               # frontend con recarga en caliente: http://localhost:5173
 cd frontend && npm run dev                                   # frontend con datos simulados (prototipo)
 cd frontend && npm test                                      # pruebas del frontend
+cd bruno && npx @usebruno/cli@4.4.0 run -r --env local       # flujo completo del MVP contra la app local
 ```
 
-- API local: `http://localhost:8000/api/v1`. Vite reenvía `/api` desde el puerto 5173.
-- Correos de prueba: `http://localhost:8025` (Mailpit).
+- App: `http://localhost:8080`. Es la imagen del frontend que despliega Railway: Caddy sirve el build y reenvía `/api` al backend. Las cuentas de demostración están en el panel *Modo evaluación*.
+- Datos de demostración: el servicio `seed` los carga en cada `up` si la base no tiene fichas (`python -m seeds.demo --if-empty`); nunca toca una base con datos.
+- Swagger: `http://localhost:8080/api/v1/docs`, con `API_DOCS_ENABLED=true` (docker compose lo activa). Comparte la sesión con la app: entra con `POST /auth/dev-login` y prueba cualquier ruta.
+- API directa: `http://localhost:8000/api/v1`. Vite reenvía `/api` desde el puerto 5173.
+- Correos de prueba: `http://localhost:8025` (Mailpit). Los enlaces de los correos apuntan a la app (`PUBLIC_BASE_URL`).
+- Bruno: la colección de `bruno/` recorre el MVP de punta a punta (ambiente `local`) y revisa los criterios de aceptación, incluidos los correos en Mailpit. Cada corrida usa un estudiante nuevo, así que se puede repetir.
 - En local, `DEV_LOGIN_ENABLED=true` permite entrar con las cuentas de demostración sin Google (`POST /auth/dev-login`). No se activa en UAT ni en ambientes con datos reales.
 
 ## Esquema de datos
@@ -151,6 +156,8 @@ Todo bajo `/api/v1`, en JSON. Errores con la forma `{"code", "message", "field"}
 | `POST /admin/seedbeds/import` | Vicedecanatura | TH-01 |
 
 `PATCH` solo asigna valores (nunca incrementos), para que sea idempotente. Revocar y verificar son `POST` a un subrecurso: quedan explícitos, se auditan y conservan su historial.
+
+El contrato completo (cuerpos, respuestas y errores) está en `backend/app/api_docs/openapi.yaml`, que se ve en Swagger (`GET /docs`) cuando `API_DOCS_ENABLED=true`. `tests/test_api_docs.py` falla si una ruta del backend no está documentada ahí o si el documento no es OpenAPI válido.
 
 ## Historias a implementar, en orden
 
@@ -339,6 +346,7 @@ Todo vive en un proyecto de Railway. Pruebas y UAT son dos *environments* del mi
 - **Variables del backend y del worker:** `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `SECRET_KEY`, `PUBLIC_BASE_URL` (dominio del frontend), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ALLOWED_EMAIL_DOMAIN=unal.edu.co`, `VICE_DEAN_EMAILS`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SESSION_COOKIE_SECURE=true`.
 - **Datos de demostración en Pruebas:** `railway run --service backend python -m seeds.demo`, solo sobre una base vacía.
 - **Sin Google todavía:** en Pruebas, y solo con datos de demostración, `DEV_LOGIN_ENABLED=true` permite entrar con las cuentas de demostración. Nunca en UAT.
+- **Swagger:** `API_DOCS_ENABLED=true` es opcional en Pruebas y no se activa en UAT. La página carga Swagger UI desde `cdn.jsdelivr.net`, fijado a una versión y verificado con SRI.
 
 ## Definición de terminado
 
@@ -349,6 +357,7 @@ Una historia está terminada cuando:
 3. Las migraciones nuevas corren sobre una base vacía y sobre la anterior.
 4. Corre en local con `docker compose up` y el healthcheck responde.
 5. El commit referencia la historia (`HU-17: ...`).
+6. Las rutas nuevas o cambiadas están en `backend/app/api_docs/openapi.yaml`, y la colección de `bruno/` sigue pasando si la historia cambia el flujo.
 
 ## Decisiones del equipo
 

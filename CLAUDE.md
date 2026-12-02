@@ -375,4 +375,4 @@ Tomadas el 1 de diciembre de 2026. Resuelven contradicciones entre este archivo 
 - **Rol de Vicedecanatura:** se asigna por una lista de correos en `VICE_DEAN_EMAILS`.
 - **Proveedor de correo** para Pruebas y UAT.
 - **Formato del CSV** de carga inicial (TH-01): el propuesto está documentado en `backend/app/modules/imports/`; se ajusta cuando la Vicedecanatura entregue el archivo real.
-- **Prueba de concepto con Google:** no está en este repositorio; la integración se escribió desde cero con Authlib.
+- **Google:** el inicio de sesión (Authlib) funciona en local con el cliente OAuth del proyecto de Google Cloud `atlas-sso-514522`; se probó el 1 de diciembre de 2026 con una cuenta @unal.edu.co real. Faltan la confirmación de la DNED (SP-01), probar con más cuentas del equipo, agregar al cliente la URL de retorno de Railway (`https://<dominio-frontend>/api/v1/auth/callback`) y, antes de UAT, pasar la app de «Prueba» a «En producción» o usar la audiencia Interna.

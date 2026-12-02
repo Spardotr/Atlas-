@@ -113,6 +113,8 @@ export interface Sesion {
   nombre: string
   role: Exclude<Role, 'visitante'>
   semilleroId?: string
+  /** Foto de perfil de Google. Solo la ve su dueño; si no hay o no carga, se muestran las iniciales. */
+  foto?: string
 }
 
 /** Indicadores agregados de GET /metrics (HU-24, HU-25, HU-26). Sin nombres ni correos. */

@@ -19,6 +19,8 @@ class VerifiedIdentity:
     full_name: str | None
     email_verified: bool
     hosted_domain: str | None
+    # Profile photo URL. Only its owner sees it, and it lives in the session, never in the database.
+    picture: str | None = None
 
 
 class IdentityProviderError(Exception):

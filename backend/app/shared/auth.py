@@ -18,6 +18,7 @@ from flask import g, session
 from app.shared.errors import AuthenticationRequired, PermissionDenied
 
 SESSION_USER_KEY = "user_id"
+SESSION_PICTURE_KEY = "picture"
 
 STUDENT = "student"
 DIRECTOR = "director"
@@ -33,10 +34,17 @@ class Actor:
     adult_declared_at: datetime | None
 
 
-def sign_in_session(user_id: UUID) -> None:
+def sign_in_session(user_id: UUID, *, picture: str | None = None) -> None:
     # A fresh session on every sign-in prevents session fixation.
     session.clear()
     session[SESSION_USER_KEY] = str(user_id)
+    if picture:
+        session[SESSION_PICTURE_KEY] = picture
+
+
+def session_picture() -> str | None:
+    """The signed-in user's profile photo URL, when the provider sent one. Never stored in the database."""
+    return session.get(SESSION_PICTURE_KEY)
 
 
 def sign_out_session() -> None:

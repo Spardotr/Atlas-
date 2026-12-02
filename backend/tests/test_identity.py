@@ -249,3 +249,48 @@ def test_hu15_only_students_declare(client, conn):
     director = make_director(conn)
 
     assert sign_in(client, director["id"]).post("/api/v1/me/adult-declaration").status_code == 403
+
+
+# Profile photo (PROFILE_PICTURE_ENABLED, off by default) -------------------------------------------
+
+PHOTO = "https://lh3.googleusercontent.com/a/ACg8ocProfilePhoto=s96-c"
+
+
+def test_profile_picture_is_off_unless_enabled(client, provider):
+    _sign_in_with(client, provider, replace(institutional(), picture=PHOTO))
+
+    assert client.get("/api/v1/me").get_json()["picture"] is None
+
+
+def test_profile_picture_reaches_only_its_owner_and_is_never_stored(config, db, clock, provider, conn):
+    app = create_app(replace(config, profile_picture_enabled=True), database=db, clock=clock, identity_provider=provider)
+    owner, other = app.test_client(), app.test_client()
+
+    _sign_in_with(owner, provider, replace(institutional(), picture=PHOTO))
+    _sign_in_with(other, provider, institutional(email="otra.persona@unal.edu.co"))
+
+    assert owner.get("/api/v1/me").get_json()["picture"] == PHOTO
+    assert other.get("/api/v1/me").get_json()["picture"] is None
+    columns = conn.execute(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public'"
+    ).fetchall()
+    assert not [c for c in columns if "picture" in c["column_name"] or "photo" in c["column_name"]]
+
+
+def test_profile_picture_keeps_google_image_urls():
+    assert identity_from_claims({"email": "a@unal.edu.co", "picture": PHOTO}).picture == PHOTO
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "http://lh3.googleusercontent.com/a/photo",
+        "https://evil.example/photo.png",
+        "https://googleusercontent.com.evil.example/photo.png",
+        "javascript:alert(1)",
+        42,
+        None,
+    ],
+)
+def test_profile_picture_drops_anything_but_google_image_urls(value):
+    assert identity_from_claims({"email": "a@unal.edu.co", "picture": value}).picture is None

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AppRoutes from '../App'
@@ -10,6 +10,7 @@ import {
   aSemillero,
   semestreNumero,
   semestreTexto,
+  type ApiMe,
   type ApiMetrics,
   type ApiSeedbed,
 } from '../api/mappers'
@@ -106,6 +107,42 @@ describe('Datos reales: la interfaz lee del backend', () => {
     )
     expect(await screen.findByRole('link', { name: /Robótica y Control Móvil/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Modo evaluación/ })).not.toBeInTheDocument()
+  })
+
+  it('muestra la foto de Google solo a su dueño y, si no carga, sus iniciales', async () => {
+    const foto = 'https://lh3.googleusercontent.com/a/foto-de-prueba=s96-c'
+    const yo: ApiMe = {
+      id: 'u1',
+      email: 'ana.perez@unal.edu.co',
+      full_name: 'Ana Pérez',
+      program: null,
+      semester: null,
+      role: 'student',
+      adult_declared_at: null,
+      seedbeds: [],
+      picture: foto,
+    }
+    backend({
+      '/auth/options': { status: 200, body: { google: true, dev_login: false } },
+      '/seedbeds?page=1': { status: 200, body: { items: [FICHA], page: 1, page_size: 20, total: 1 } },
+      '/me': { status: 200, body: yo },
+      '/me/data': { status: 200, body: { profile: yo, consents: [], applications: [] } },
+    })
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <ApiStoreProvider>
+          <AppRoutes />
+        </ApiStoreProvider>
+      </MemoryRouter>,
+    )
+    const menu = await screen.findByRole('button', { name: /Menú de la cuenta/ })
+    const imagen = menu.querySelector('img')
+    expect(imagen).toHaveAttribute('src', foto)
+    expect(imagen).toHaveAttribute('referrerpolicy', 'no-referrer')
+
+    fireEvent.error(imagen!)
+    expect(menu.querySelector('img')).toBeNull()
+    expect(menu).toHaveTextContent('AP')
   })
 
   it('avisa si no puede conectar con el backend y permite reintentar', async () => {

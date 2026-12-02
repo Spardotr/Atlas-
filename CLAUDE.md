@@ -368,6 +368,7 @@ Tomadas el 1 de diciembre de 2026. Resuelven contradicciones entre este archivo 
 - **HU-15:** entra al MVP.
 - **Rutas:** se usan las del Módulo IV para verificar la ficha (`POST /seedbeds/{id}/verification`) y revocar autorizaciones (`POST /me/consents/{id}/revocation`).
 - **Frontend:** se conecta a la API; los datos de demostración pasan a PostgreSQL.
+- **Foto de perfil** (fuera de las historias Must, a prueba): si la cuenta de Google tiene foto, el encabezado se la muestra solo a su dueño. Vive en la sesión, no en la base, y nunca llega a directores, correos ni indicadores. Está detrás de `PROFILE_PICTURE_ENABLED`, apagada por defecto; antes de activarla en Pruebas o UAT hay que incluirla en el aviso de privacidad.
 
 ## Supuestos por confirmar
 

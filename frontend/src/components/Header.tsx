@@ -58,6 +58,9 @@ function Marca({ compacto = false }: { compacto?: boolean }) {
 
 export default function Header() {
   const { role, sesion, logout } = useStore()
+  // Si la foto de Google no carga (sin conexión, enlace vencido), se vuelve a las iniciales.
+  const [fotoFallo, setFotoFallo] = useState(false)
+  useEffect(() => setFotoFallo(false), [sesion?.foto])
   const navigate = useNavigate()
   const loc = useLocation()
   const [menuUsuario, setMenuUsuario] = useState(false)
@@ -210,7 +213,17 @@ export default function Header() {
                 }}
                 className="flex items-center gap-2 rounded px-2 py-1 hover:bg-white/10"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-unal-verde text-sm font-bold text-unal-texto">{iniciales}</span>
+                {sesion.foto && !fotoFallo ? (
+                  <img
+                    src={sesion.foto}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    onError={() => setFotoFallo(true)}
+                    className="h-8 w-8 rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-unal-verde text-sm font-bold text-unal-texto">{iniciales}</span>
+                )}
                 <span className="sr-only">Menú de la cuenta</span>
                 <ChevronDown size={14} aria-hidden />
               </button>

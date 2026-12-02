@@ -56,6 +56,7 @@ export interface ApiProfile {
 
 export interface ApiMe extends ApiProfile {
   seedbeds: { id: string; name: string }[]
+  picture?: string | null
 }
 
 export interface ApiConsent {
@@ -183,6 +184,7 @@ export function aSesion(me: ApiMe): Sesion {
     nombre: me.full_name ?? nombreDesdeCorreo(me.email),
     role: ROLES[me.role],
     semilleroId: me.seedbeds[0]?.id,
+    foto: me.picture ?? undefined,
   }
 }
 

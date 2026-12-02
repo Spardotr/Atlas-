@@ -11,7 +11,7 @@ from werkzeug.wrappers import Response
 
 from app.container import container
 from app.modules.identity.providers import IdentityProviderError, VerifiedIdentity
-from app.shared.auth import Actor, login_required, sign_in_session, sign_out_session
+from app.shared.auth import Actor, login_required, session_picture, sign_in_session, sign_out_session
 from app.shared.errors import NotFound, PermissionDenied, ServiceUnavailable, ValidationFailed
 from app.shared.validation import json_object, reject_unknown
 
@@ -66,7 +66,7 @@ def callback() -> Response:
         return redirect("/ingresar?error=login_failed")
     except PermissionDenied:
         return redirect("/ingresar?error=domain")
-    sign_in_session(actor.id)
+    sign_in_session(actor.id, picture=identity.picture if services.config.profile_picture_enabled else None)
     return redirect(next_path)
 
 
@@ -84,7 +84,7 @@ def dev_login() -> dict[str, Any]:
     identity = VerifiedIdentity(email=email, full_name=None, email_verified=True, hosted_domain=email.rpartition("@")[2])
     actor = services.identity.sign_in(identity)
     sign_in_session(actor.id)
-    return services.identity.describe(actor)
+    return _me(actor)
 
 
 @bp.post("/auth/logout")
@@ -97,13 +97,20 @@ def logout(actor: Actor) -> tuple[str, int]:
 @bp.get("/me")
 @login_required
 def me(actor: Actor) -> dict[str, Any]:
-    return container().identity.describe(actor)
+    return _me(actor)
 
 
 @bp.post("/me/adult-declaration")
 @login_required
 def declare_adult(actor: Actor) -> dict[str, Any]:
     return {"adult_declared_at": container().identity.declare_adult(actor)}
+
+
+def _me(actor: Actor) -> dict[str, Any]:
+    """Profile and role, plus the profile photo for its owner when PROFILE_PICTURE_ENABLED is on."""
+    services = container()
+    picture = session_picture() if services.config.profile_picture_enabled else None
+    return {**services.identity.describe(actor), "picture": picture}
 
 
 def _callback_url() -> str:

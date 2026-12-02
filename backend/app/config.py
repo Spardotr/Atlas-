@@ -24,6 +24,9 @@ class Config:
     dev_login_enabled: bool = False
     # Swagger UI at /api/v1/docs and the OpenAPI document at /api/v1/openapi.yaml.
     api_docs_enabled: bool = False
+    # Show the user's Google profile photo to that user only. Add it to the privacy notice before
+    # turning it on outside local development.
+    profile_picture_enabled: bool = False
     allowed_email_domain: str = "unal.edu.co"
     vice_dean_emails: frozenset[str] = frozenset()
     google_client_id: str | None = None
@@ -52,6 +55,7 @@ class Config:
             public_base_url=(_text(env, "PUBLIC_BASE_URL") or "http://localhost:5173").rstrip("/"),
             dev_login_enabled=_bool(env, "DEV_LOGIN_ENABLED", False),
             api_docs_enabled=_bool(env, "API_DOCS_ENABLED", False),
+            profile_picture_enabled=_bool(env, "PROFILE_PICTURE_ENABLED", False),
             allowed_email_domain=(_text(env, "ALLOWED_EMAIL_DOMAIN") or "unal.edu.co").lower(),
             vice_dean_emails=_email_set(_text(env, "VICE_DEAN_EMAILS")),
             google_client_id=_text(env, "GOOGLE_CLIENT_ID"),

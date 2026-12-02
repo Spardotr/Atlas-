@@ -8,6 +8,7 @@ Google only pre-selects the account; the service checks the `hd` and `email_veri
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 
 from authlib.integrations.base_client.errors import OAuthError
 from authlib.integrations.flask_client import OAuth
@@ -17,6 +18,8 @@ from werkzeug.wrappers import Response
 from app.modules.identity.providers import IdentityProviderError, VerifiedIdentity
 
 GOOGLE_DISCOVERY_URL = "https://accounts.google.com/.well-known/openid-configuration"
+PICTURE_HOST_SUFFIX = ".googleusercontent.com"
+MAX_PICTURE_URL = 2048
 
 
 class GoogleIdentityProvider:
@@ -51,4 +54,15 @@ def identity_from_claims(claims: dict[str, Any]) -> VerifiedIdentity:
         full_name=claims.get("name"),
         email_verified=claims.get("email_verified") in (True, "true"),
         hosted_domain=claims.get("hd"),
+        picture=_profile_picture(claims.get("picture")),
     )
+
+
+def _profile_picture(value: Any) -> str | None:
+    """Only Google's own https image URLs reach the browser; anything else is dropped."""
+    if not isinstance(value, str) or len(value) > MAX_PICTURE_URL:
+        return None
+    parts = urlsplit(value)
+    if parts.scheme != "https" or not (parts.hostname or "").endswith(PICTURE_HOST_SUFFIX):
+        return None
+    return value

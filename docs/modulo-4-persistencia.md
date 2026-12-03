@@ -178,9 +178,9 @@ Para la ficha se usa `PATCH` y no `PUT` porque las actualizaciones son parciales
 
 ## 4.3 Arquitectura de soporte
 
-El navegador se comunica únicamente con Nginx, que enruta las peticiones bajo `/api` hacia Flask y las demás hacia Next.js. El backend es un solo proceso dividido en ocho módulos de dominio. Cada módulo es dueño de sus tablas y solo accede a los datos de otro a través de su capa de servicio, lo que permite extraerlo como servicio independiente sin reescribirlo.
+El navegador se comunica únicamente con Caddy, que sirve el build estático de React (Vite) y reenvía las peticiones bajo `/api` hacia Flask por la red privada. El backend es un solo proceso dividido en ocho módulos de dominio. Cada módulo es dueño de sus tablas y solo accede a los datos de otro a través de su capa de servicio, lo que permite extraerlo como servicio independiente sin reescribirlo.
 
-<img src="./img/architecture.png" alt="Arquitectura lógica: Nginx, Next.js, API Flask con ocho módulos y PostgreSQL" width="760" />
+<img src="./img/architecture.png" alt="Arquitectura lógica: Caddy, React con Vite, API Flask con ocho módulos y PostgreSQL" width="760" />
 
 ### 4.3.1 Decisiones y compromisos
 
@@ -189,13 +189,13 @@ El navegador se comunica únicamente con Nginx, que enruta las peticiones bajo `
 | Monolito modular | Microservicios | La carga se atiende en una máquina y las operaciones críticas se resuelven en una transacción local. | Los módulos escalan en conjunto. |
 | Flask | Django | No impone ORM: permite SQL explícito y un Blueprint por módulo. El equipo domina Python. | Sin panel de administración ni autenticación incluidos. |
 | PostgreSQL | Base documental | El dominio es relacional y exige integridad y unicidad. Ofrece JSONB y búsqueda insensible a tildes. | El equipo administra respaldos y actualizaciones. |
-| Next.js | Aplicación de página única estática | El catálogo es público; el renderizado en servidor reduce el tiempo de carga. | Un contenedor adicional. |
-| Nginx y Docker Compose | Kubernetes | Entrada única con TLS y despliegue reproducible en cualquier nube o en servidores de la universidad. | Una sola máquina es un punto único de falla. |
+| React con Vite, servido por Caddy | Next.js con renderizado en servidor | Permite reutilizar el prototipo del Módulo I sin reescribirlo y evita un servidor Node en producción: Caddy sirve archivos estáticos. | El catálogo se renderiza en el navegador; la carga inicial es algo más lenta y los buscadores lo indexan peor. |
+| Caddy, Docker Compose y Railway | Kubernetes | Entrada única con TLS: Caddy reenvía `/api` al backend, así el navegador usa un solo dominio, sin CORS y con la cookie de sesión en ese dominio. Docker Compose reproduce todo en local y Railway despliega los mismos contenedores. | Dependencia de Railway; cada servicio corre como una sola instancia. |
 | Autenticación con Google Workspace | Contraseñas propias | Atlas no almacena credenciales y reutiliza la cuenta institucional. | Dependencia de Google. |
 
-Todos los componentes son software libre y el diseño no asume una nube específica, lo que mantiene bajo el costo de operación y evita la dependencia de un proveedor.
+Todos los componentes son software libre. Como cada pieza corre en un contenedor Docker, el despliegue en Railway se puede mover a otra nube o a servidores de la universidad sin cambiar el código.
 
-**Prototipo y producción.** El prototipo del Módulo I está hecho con React y Vite, sin backend, para iterar rápido. En producción se propone Next.js para que el catálogo público se renderice en el servidor (carga inicial más rápida e indexable por buscadores). Como Next.js también usa React, los componentes y páginas del prototipo se reutilizan; lo que cambia es el enrutamiento y que el estado simulado de `store.tsx` se reemplaza por llamadas a esta API.
+**Prototipo y producción.** El prototipo del Módulo I está hecho con React y Vite, sin backend, para iterar rápido. En producción se mantiene la misma aplicación: los componentes y páginas no cambian y el estado simulado de `store.tsx` se reemplaza por llamadas a esta API (`frontend/src/api/`), detrás de la misma interfaz `useStore()`. Con `npm run dev` y `npm run build` la aplicación usa los datos simulados, que es lo que publica Vercel para el prototipo; con `npm run dev:api` y `npm run build:api` usa la API, que es lo que se despliega en Railway. Se descartó Next.js: el renderizado en servidor mejoraría la indexación del catálogo, pero obligaba a reescribir el enrutamiento y a operar un servidor Node adicional.
 
 ### 4.3.2 Principios SOLID
 
@@ -211,24 +211,26 @@ Todos los componentes son software libre y el diseño no asume una nube específ
 
 ```text
 atlas/
-├── docker-compose.yml
-├── nginx/
-│   └── nginx.conf
-├── frontend/                      # Next.js
-│   ├── app/                       
-│   ├── components/
-│   └── lib/api.ts                
+├── docker-compose.yml             # local: frontend, backend, worker, db y Mailpit
+├── frontend/                      # React con Vite
+│   ├── Dockerfile                 # build de Vite servido por Caddy
+│   ├── Caddyfile                  # archivos estáticos y proxy de /api al backend
+│   └── src/
+│       ├── api/                   # cliente de la API
+│       └── store.tsx              # modo simulado (prototipo)
 ├── backend/                       # Flask
+│   ├── Dockerfile
+│   ├── entrypoint.sh              # migraciones y luego gunicorn
 │   ├── app/
-│   │   ├── __init__.py          
+│   │   ├── __init__.py
 │   │   ├── config.py
-│   │   ├── shared/             
+│   │   ├── shared/
 │   │   └── modules/
 │   │       ├── identity/
 │   │       │   ├── routes.py
 │   │       │   ├── service.py
 │   │       │   ├── repository.py
-│   │       │   └── providers/     
+│   │       │   └── providers/
 │   │       ├── catalog/
 │   │       ├── calls/
 │   │       ├── applications/
@@ -236,9 +238,10 @@ atlas/
 │   │       ├── notifications/
 │   │       ├── metrics/
 │   │       └── imports/
-│   ├── migrations/                # versioned SQL, including analytics views
+│   ├── migrations/                # SQL versionado, incluidas las vistas de analytics
+│   ├── seeds/                     # datos de demostración
 │   └── tests/
-└── infra/  
+└── bruno/                         # colección del flujo completo del MVP
 ```
 
 Todos los módulos repiten la estructura de `identity`.

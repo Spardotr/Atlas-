@@ -1,0 +1,24 @@
+meta {
+  name: Su convocatoria
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/seedbeds/{{otherSeedbedId}}
+  body: none
+  auth: none
+}
+
+script:post-response {
+  const call = res.getBody().call;
+  bru.setVar("otherCallId", call.id);
+  const in30Days = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  bru.setVar("otherClosesOn", call.status === "open" ? call.closes_on : in30Days);
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

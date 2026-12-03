@@ -1,0 +1,20 @@
+meta {
+  name: El aviso vale para una sola apertura (HU-14)
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/me/call-alerts
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("ya no está activo", function () {
+    expect(res.getBody().items).to.eql([]);
+  });
+}

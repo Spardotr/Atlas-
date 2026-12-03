@@ -17,5 +17,6 @@ tests {
   test("aparece la postulación enviada", function () {
     const mine = res.getBody().items.find((item) => item.id === bru.getVar("applicationId"));
     expect(mine.status).to.equal("submitted");
+    expect(mine.status_changed_at).to.equal(mine.submitted_at);
   });
 }

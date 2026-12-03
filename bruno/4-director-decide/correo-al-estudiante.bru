@@ -1,7 +1,7 @@
 meta {
   name: Correo al estudiante con el resultado (HU-21)
   type: http
-  seq: 8
+  seq: 9
 }
 
 get {
@@ -12,25 +12,30 @@ get {
 
 script:pre-request {
   // The worker sends the outbox every few seconds: wait up to 15 s for this email in Mailpit.
+  // Environments without Mailpit (no mailpitUrl, such as pruebas) skip this check.
   const mailpit = bru.getEnvVar("mailpitUrl");
-  const recipient = bru.getVar("studentEmail");
-  const wanted = bru.getVar("applicationNumber");
-  let found = "no-encontrado";
-  for (let attempt = 0; attempt < 15 && found === "no-encontrado"; attempt++) {
-    const query = encodeURIComponent("to:" + recipient);
-    const search = await bru.sendRequest({ method: "GET", url: `${mailpit}/api/v1/search?limit=10&query=${query}` });
-    for (const message of search.data.messages || []) {
-      const detail = await bru.sendRequest({ method: "GET", url: `${mailpit}/api/v1/message/${message.ID}` });
-      if ((detail.data.Text || "").includes(wanted)) {
-        found = message.ID;
-        break;
+  if (!mailpit) {
+    bru.runner.skipRequest();
+  } else {
+    const recipient = bru.getVar("studentEmail");
+    const wanted = bru.getVar("applicationNumber");
+    let found = "no-encontrado";
+    for (let attempt = 0; attempt < 15 && found === "no-encontrado"; attempt++) {
+      const query = encodeURIComponent("to:" + recipient);
+      const search = await bru.sendRequest({ method: "GET", url: `${mailpit}/api/v1/search?limit=10&query=${query}` });
+      for (const message of search.data.messages || []) {
+        const detail = await bru.sendRequest({ method: "GET", url: `${mailpit}/api/v1/message/${message.ID}` });
+        if ((detail.data.Text || "").includes(wanted)) {
+          found = message.ID;
+          break;
+        }
+      }
+      if (found === "no-encontrado") {
+        await bru.sleep(1000);
       }
     }
-    if (found === "no-encontrado") {
-      await bru.sleep(1000);
-    }
+    bru.setVar("mailId", found);
   }
-  bru.setVar("mailId", found);
 }
 
 tests {

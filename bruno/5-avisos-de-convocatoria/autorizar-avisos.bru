@@ -1,0 +1,28 @@
+meta {
+  name: Autorizar avisos, aparte de la postulación (HU-13)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/me/consents
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "purpose": "notices",
+    "notice_version": "v1.0"
+  }
+}
+
+tests {
+  test("responde 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+  test("es una autorización distinta", function () {
+    expect(res.getBody().purpose).to.equal("notices");
+    expect(res.getBody().id).to.not.equal(bru.getVar("consentId"));
+  });
+}

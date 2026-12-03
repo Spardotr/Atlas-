@@ -1,0 +1,26 @@
+meta {
+  name: Cerrarla (HU-32)
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/calls/{{otherCallId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "status": "closed"
+  }
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("queda cerrada", function () {
+    expect(res.getBody().status).to.equal("closed");
+  });
+}

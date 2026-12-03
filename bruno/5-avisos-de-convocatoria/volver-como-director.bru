@@ -1,0 +1,26 @@
+meta {
+  name: Volver como el otro director
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/auth/dev-login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{otherDirectorEmail}}"
+  }
+}
+
+tests {
+  test("inicia la sesión", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("entra con el rol director", function () {
+    expect(res.getBody().role).to.equal("director");
+  });
+}

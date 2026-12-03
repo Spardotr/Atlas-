@@ -1,0 +1,21 @@
+meta {
+  name: Al abrirla pasa a revisión (HU-23)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/applications/{{applicationId}}/review
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("queda en revisión, con fecha y sin devolver el formulario", function () {
+    expect(res.getBody().status).to.equal("in_review");
+    expect(Object.keys(res.getBody()).sort()).to.eql(["id", "status", "status_changed_at"]);
+  });
+}

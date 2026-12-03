@@ -1,5 +1,5 @@
 meta {
-  name: Indicadores (HU-24, HU-25, HU-26)
+  name: Indicadores (HU-24 a HU-27)
   type: http
   seq: 2
 }
@@ -19,6 +19,15 @@ tests {
     expect(body.application_growth.goal_pct).to.equal(30);
     expect(body.verified_records.goal_pct).to.equal(85);
     expect(body.authorized_applications.goal_pct).to.equal(100);
+    expect(body.response_time.goal_pct).to.equal(90);
+  });
+  test("mide la respuesta en 48 horas de los últimos 6 meses (HU-27)", function () {
+    expect(res.getBody().response_time.months.length).to.equal(6);
+    for (const month of res.getBody().response_time.months) {
+      if (month.measured === 0) {
+        expect(month.on_time_pct).to.equal(null);
+      }
+    }
   });
   test("solo cifras: ningún correo", function () {
     expect(JSON.stringify(res.getBody())).to.not.include("@");

@@ -1,0 +1,6 @@
+Tu postulación {{ number }} al semillero {{ seedbed_name }} {{ "fue aceptada" if decision == "accepted" else "no fue aceptada" }}.
+
+Consulta el detalle en Atlas:
+{{ link }}
+
+— Atlas · Facultad de Ingeniería, Universidad Nacional de Colombia

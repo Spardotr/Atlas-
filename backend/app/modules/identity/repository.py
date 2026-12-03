@@ -18,6 +18,11 @@ def find_active_by_email(conn: Connection, email: str) -> dict[str, Any] | None:
     ).fetchone()
 
 
+def id_of_active_email(conn: Connection, email: str) -> UUID | None:
+    row = conn.execute("SELECT id FROM app_user WHERE email = %s AND deleted_at IS NULL", (email,)).fetchone()
+    return row["id"] if row else None
+
+
 def find_active(conn: Connection, user_id: UUID) -> dict[str, Any] | None:
     return conn.execute(
         f"SELECT {COLUMNS} FROM app_user WHERE id = %s AND deleted_at IS NULL", (user_id,)

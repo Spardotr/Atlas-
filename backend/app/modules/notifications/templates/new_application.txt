@@ -1,0 +1,8 @@
+Recibiste una nueva postulación en el semillero {{ seedbed_name }}.
+
+Revísala en Atlas para aceptarla o rechazarla:
+{{ link }}
+
+Por privacidad, este correo no incluye datos de la persona que se postuló; los ves al ingresar a Atlas con tu cuenta institucional.
+
+— Atlas · Facultad de Ingeniería, Universidad Nacional de Colombia

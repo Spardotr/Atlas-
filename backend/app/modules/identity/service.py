@@ -131,6 +131,10 @@ class IdentityService:
             for row in rows
         }
 
+    def user_id_at(self, email: str) -> UUID | None:
+        with self._db.connection() as conn:
+            return repository.id_of_active_email(conn, email)
+
     def contact_email(self, user_id: UUID) -> str | None:
         with self._db.connection() as conn:
             row = repository.find_active(conn, user_id)

@@ -42,7 +42,7 @@ class Container:
 
 
 def build_container(config: Config, db: Database, clock: Clock) -> Container:
-    notifications = NotificationService(db, TEMPLATES)
+    notifications = NotificationService(db, clock, TEMPLATES)
     catalog = CatalogService(db, clock)
     identity = IdentityService(
         db,

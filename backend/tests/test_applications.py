@@ -6,7 +6,8 @@ from datetime import date, datetime
 import pytest
 
 from app.modules.applications.service import FORM_FIELDS
-from app.modules.notifications.service import OutboxDispatcher
+from app.modules.notifications.senders.console import ConsoleSender
+from app.modules.notifications.service import OutboxDispatcher, RecipientPolicy
 from app.modules.notifications.templates import TEMPLATES
 from app.shared.clock import BOGOTA
 from tests.factories import (
@@ -151,17 +152,17 @@ def test_hu18_rejected_submission_queues_no_email(app, conn, setting):
     assert _outbox(conn, "new_application") == []
 
 
-def test_hu18_worker_sends_the_email_on_its_next_pass(app, db, conn, setting):
+def test_hu18_worker_sends_the_email_on_its_next_pass(app, db, clock, conn, setting):
     _submit(app, setting)
+    sender = ConsoleSender()
+    worker = OutboxDispatcher(
+        db, clock, sender, TEMPLATES, recipients=RecipientPolicy(allow_all=True), notices_allowed=lambda email: True
+    )
 
-    class Recorder:
-        sent = []
-
-        def send(self, recipient, message):
-            self.sent.append((recipient, message.subject))
-
-    assert OutboxDispatcher(db, Recorder(), TEMPLATES).dispatch_pending() == 1
-    assert Recorder.sent == [(setting["director"]["email"], "Nueva postulación en Robótica Móvil")]
+    assert worker.dispatch_pending() == 1
+    (email,) = sender.sent
+    assert email.recipient == setting["director"]["email"]
+    assert "Valentina" not in email.message.text_body + email.message.html_body
 
 
 # HU-19 -----------------------------------------------------------------------------------------

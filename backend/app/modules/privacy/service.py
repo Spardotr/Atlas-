@@ -81,6 +81,11 @@ class ConsentService:
         """HU-36: notice emails go only to users with a valid 'notices' consent."""
         return self.valid_consent(user_id, NOTICES) is not None
 
+    def accepts_notices_at(self, email: str) -> bool:
+        """The same, from the address of an email about to be sent (the worker asks)."""
+        user_id = self._identity.user_id_at(email)
+        return user_id is not None and self.accepts_notices(user_id)
+
     def history(self, user_id: UUID) -> list[dict[str, Any]]:
         """TH-02: every authorization and revocation with date, time, notice version and purpose."""
         with self._db.connection() as conn:

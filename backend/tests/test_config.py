@@ -39,7 +39,13 @@ def test_config_session_cookie_is_secure_by_default():
 
 @pytest.mark.parametrize(
     ("name", "value"),
-    [("SESSION_COOKIE_SECURE", "quizás"), ("SMTP_PORT", "smtp"), ("DB_POOL_TIMEOUT", "rápido")],
+    [
+        ("SESSION_COOKIE_SECURE", "quizás"),
+        ("SMTP_PORT", "smtp"),
+        ("DB_POOL_TIMEOUT", "rápido"),
+        ("EMAIL_BACKEND", "paloma"),
+        ("EMAIL_RECIPIENT_MODE", "everyone"),
+    ],
 )
 def test_config_rejects_invalid_values(name, value):
     with pytest.raises(ConfigError, match=name):
@@ -64,3 +70,25 @@ def test_session_cookie_is_httponly_secure_and_samesite_lax(config, db):
     assert "HttpOnly" in cookie
     assert "Secure" in cookie
     assert "SameSite=Lax" in cookie
+
+
+def test_email_goes_to_nobody_unless_configured():
+    config = Config.from_env({"DATABASE_URL": "postgresql://x"})
+
+    assert config.email_recipient_mode == "allowlist"
+    assert config.email_allowed_recipients == frozenset()
+
+
+def test_config_never_prints_secrets():
+    config = Config.from_env(
+        {
+            "DATABASE_URL": "postgresql://x",
+            "SECRET_KEY": "s3cr3t-session",
+            "RESEND_API_KEY": "s3cr3t-resend",
+            "SMTP_PASSWORD": "s3cr3t-smtp",
+            "GOOGLE_CLIENT_SECRET": "s3cr3t-google",
+        }
+    )
+
+    assert config.resend_api_key == "s3cr3t-resend"
+    assert "s3cr3t" not in repr(config)

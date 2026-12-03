@@ -1,0 +1,11 @@
+El semillero {{ seedbed_name }} abrió convocatoria.
+
+Cierra el {{ closes_on }} a las 23:59 y tiene {{ seats }} {{ "cupo" if seats == 1 else "cupos" }}.
+
+Mira la ficha y postúlate:
+{{ link }}
+
+Recibes este correo porque pediste un aviso para esta convocatoria; este aviso ya se cumplió. Si no quieres más avisos, revoca la autorización en «Mis datos y privacidad»:
+{{ revoke_link }}
+
+— Atlas · Facultad de Ingeniería, Universidad Nacional de Colombia

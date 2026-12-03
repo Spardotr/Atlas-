@@ -136,6 +136,13 @@ export interface Metricas {
   respuesta: { meta: number; meses: { mes: string; medidas: number; aTiempo: number | null; tarde: number | null; alerta: boolean }[] }
 }
 
+/** Aviso activo para la próxima convocatoria de un semillero (HU-13). Solo existe con datos reales. */
+export interface AvisoConvocatoria {
+  semilleroId: string
+  semillero: string
+  fechaHora: string
+}
+
 export interface AccesoBitacora {
   quien: string
   cuando: string

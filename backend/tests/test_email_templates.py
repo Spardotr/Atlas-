@@ -12,6 +12,19 @@ PAYLOADS = {
         "decision": "accepted",
         "link": "https://atlas.test/mi-cuenta?tab=postulaciones",
     },
+    "call_opened": {
+        "seedbed_name": "Robótica Móvil",
+        "closes_on": "15/12/2026",
+        "seats": 3,
+        "link": "https://atlas.test/semilleros/1",
+        "revoke_link": "https://atlas.test/mi-cuenta?tab=autorizaciones",
+    },
+    "application_pending": {
+        "application_id": "1",
+        "seedbed_name": "Robótica Móvil",
+        "number": "ATL-2026-0001",
+        "link": "https://atlas.test/mi-cuenta?tab=postulaciones",
+    },
 }
 
 
@@ -55,3 +68,21 @@ def test_hu21_the_email_says_the_decision(decision, text):
     message = TEMPLATES["application_decided"]({**PAYLOADS["application_decided"], "decision": decision})
 
     assert text in message.text_body and text in message.html_body
+
+
+def test_hu14_the_email_says_when_it_closes_the_seats_and_how_to_revoke():
+    payload = PAYLOADS["call_opened"]
+
+    message = TEMPLATES["call_opened"](payload)
+
+    for body in (message.text_body, message.html_body):
+        for value in ("15/12/2026", "3", "cupos", payload["link"], payload["revoke_link"]):
+            assert value in body
+    assert "1 cupo." in TEMPLATES["call_opened"]({**payload, "seats": 1}).text_body
+
+
+def test_hu22_the_email_says_the_application_is_still_under_review():
+    message = TEMPLATES["application_pending"](PAYLOADS["application_pending"])
+
+    for body in (message.text_body, message.html_body):
+        assert "ATL-2026-0001" in body and "sigue en revisión" in body

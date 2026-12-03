@@ -2,6 +2,7 @@
 import type {
   Area,
   Autorizacion,
+  AvisoConvocatoria,
   EstadoPostulacion,
   Metricas,
   Perfil,
@@ -81,10 +82,16 @@ export interface ApiStudentApplication {
   seedbed: { id: string; name: string | null }
 }
 
+export interface ApiCallAlert {
+  seedbed: { id: string; name: string | null }
+  created_at: string
+}
+
 export interface ApiMyData {
   profile: ApiProfile
   consents: ApiConsent[]
   applications: ApiStudentApplication[]
+  call_alerts: ApiCallAlert[]
 }
 
 export interface ApiDirectorApplication {
@@ -230,6 +237,10 @@ export function aAutorizacion(c: ApiConsent, correo: string): Autorizacion {
     estado: c.status === 'valid' ? 'Vigente' : 'Revocada',
     revocadaAt: c.revoked_at ? horaBogota(c.revoked_at) : undefined,
   }
+}
+
+export function aAviso(a: ApiCallAlert): AvisoConvocatoria {
+  return { semilleroId: a.seedbed.id, semillero: a.seedbed.name ?? '', fechaHora: horaBogota(a.created_at) }
 }
 
 export function aPostulacionDeEstudiante(a: ApiStudentApplication, perfil: ApiProfile): Postulacion {

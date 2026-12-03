@@ -84,6 +84,15 @@ def build_dispatcher(config: Config, services: Container) -> OutboxDispatcher:
     )
 
 
+def build_tasks(services: Container) -> list[PeriodicTask]:
+    return [
+        PeriodicTask(
+            "application reminders (HU-22)",
+            lambda: services.applications.enqueue_pending_reminders(services.clock.now()),
+        ),
+    ]
+
+
 def run(
     dispatcher: OutboxDispatcher,
     stop: threading.Event,
@@ -127,7 +136,7 @@ def main() -> int:
         logger.info(
             "Notifications worker started (%s, polling every %.0f s)", config.email_backend, config.worker_poll_seconds
         )
-        run(dispatcher, stop, config.worker_poll_seconds)
+        run(dispatcher, stop, config.worker_poll_seconds, build_tasks(services))
         logger.info("Notifications worker stopped")
     finally:
         db.close()

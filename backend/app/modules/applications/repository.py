@@ -119,6 +119,24 @@ def withdraw_open_for_student(conn: Connection, student_id: UUID, *, at: datetim
     return [row["id"] for row in rows]
 
 
+def claim_reminder(conn: Connection, *, submitted_before: datetime, at: datetime) -> dict[str, Any] | None:
+    """The oldest open application without a reminder, marked as reminded. Another worker skips it."""
+    return conn.execute(
+        f"""
+        UPDATE application AS a SET reminder_sent_at = %(at)s
+        WHERE a.id = (
+            SELECT id FROM application
+            WHERE status = ANY(%(open)s) AND reminder_sent_at IS NULL AND submitted_at < %(before)s
+            ORDER BY submitted_at, id
+            LIMIT 1
+            FOR UPDATE SKIP LOCKED
+        )
+        RETURNING {COLUMNS}
+        """,
+        {"at": at, "open": list(OPEN_STATUSES), "before": submitted_before},
+    ).fetchone()
+
+
 def erase_answers_of_student(conn: Connection, student_id: UUID) -> None:
     conn.execute(
         "UPDATE application SET availability = NULL, motivation = NULL WHERE student_id = %s",

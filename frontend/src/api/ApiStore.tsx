@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { StoreContext, type Store, type Toast } from '../storeContext'
-import { VERSION_AVISO, type Area, type Autorizacion, type Metricas, type Perfil, type Postulacion, type Role, type Semillero, type Sesion } from '../types'
+import { VERSION_AVISO, type Area, type Autorizacion, type AvisoConvocatoria, type Metricas, type Perfil, type Postulacion, type Role, type Semillero, type Sesion } from '../types'
 import { uid } from '../lib/utils'
 import { api, ApiError } from './client'
 import {
   aAutorizacion,
+  aAviso,
   aEstado,
   aMetricas,
   aPerfil,
@@ -34,6 +35,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
   const [perfil, setPerfil] = useState<Perfil | null>(null)
   const [postulaciones, setPostulaciones] = useState<Postulacion[]>([])
   const [autorizaciones, setAutorizaciones] = useState<Autorizacion[]>([])
+  const [avisos, setAvisos] = useState<AvisoConvocatoria[]>([])
   const [metricas, setMetricas] = useState<Metricas | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [showHU, setShowHU] = useState(false)
@@ -74,14 +76,17 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
         setPerfil(null)
         setPostulaciones([])
         setAutorizaciones([])
+        setAvisos([])
         setMetricas(null)
         return null
       }
       const nueva = aSesion(me)
+      setAvisos([])
       if (me.role === 'student') {
         const datos = await api<ApiMyData>('/me/data')
         setPerfil(aPerfil(datos.profile))
         setAutorizaciones(datos.consents.map((c) => aAutorizacion(c, me.email)))
+        setAvisos(datos.call_alerts.map(aAviso))
         setPostulaciones(datos.applications.map((a) => aPostulacionDeEstudiante(a, datos.profile)))
         setMetricas(null)
       } else if (me.role === 'director') {
@@ -210,6 +215,37 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
             ? 'Autorización revocada: tus postulaciones abiertas fueron retiradas'
             : 'Autorización revocada: dejarás de recibir avisos por correo',
         )
+      } catch (e) {
+        avisarError(e)
+      }
+    },
+    [recargarCuenta, toast, avisarError],
+  )
+
+  /** HU-13. La declaración de mayoría de edad y la autorización de avisos se registran antes, por separado. */
+  const pedirAviso: Store['pedirAviso'] = useCallback(
+    async (semilleroId) => {
+      try {
+        await api(`/me/call-alerts/${semilleroId}`, { method: 'PUT' })
+        await recargarCuenta()
+        toast('Te avisaremos por correo cuando abra la convocatoria')
+        return true
+      } catch (e) {
+        // La convocatoria pudo abrirse mientras la ficha estaba en pantalla.
+        if (e instanceof ApiError && e.code === 'call_open') await refrescarSemillero(semilleroId).catch(() => undefined)
+        avisarError(e)
+        return false
+      }
+    },
+    [recargarCuenta, refrescarSemillero, toast, avisarError],
+  )
+
+  const cancelarAviso: Store['cancelarAviso'] = useCallback(
+    async (semilleroId) => {
+      try {
+        await api(`/me/call-alerts/${semilleroId}`, { method: 'DELETE' })
+        await recargarCuenta()
+        toast('Aviso cancelado')
       } catch (e) {
         avisarError(e)
       }
@@ -394,6 +430,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       areasConSemilleros,
       postulaciones,
       autorizaciones,
+      avisos,
       metricas,
       correos: [],
       bitacora: [],
@@ -409,6 +446,8 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       autorizar,
       autorizacionVigente,
       revocar,
+      pedirAviso,
+      cancelarAviso,
       enviarPostulacion,
       abrirPostulacion,
       decidir,
@@ -421,8 +460,8 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       resetear: noDisponible,
     }),
     [
-      opcionesLogin, sesion, perfil, semilleros, areasConSemilleros, postulaciones, autorizaciones, metricas, toasts, showHU, privacidadOk,
-      toast, loginAs, logout, declararMayorEdad, autorizar, autorizacionVigente, revocar, enviarPostulacion, abrirPostulacion, decidir,
+      opcionesLogin, sesion, perfil, semilleros, areasConSemilleros, postulaciones, autorizaciones, avisos, metricas, toasts, showHU, privacidadOk,
+      toast, loginAs, logout, declararMayorEdad, autorizar, autorizacionVigente, revocar, pedirAviso, cancelarAviso, enviarPostulacion, abrirPostulacion, decidir,
       noDisponible, actualizarSemillero, actualizarConvocatoria, reclamarFicha, actualizarPerfil, eliminarPerfil,
     ],
   )

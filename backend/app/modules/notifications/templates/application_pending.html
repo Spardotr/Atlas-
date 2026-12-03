@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% from "_button.html" import button %}
+{% block content %}
+              <p>Tu postulación <strong>{{ number }}</strong> al semillero <strong>{{ seedbed_name }}</strong> sigue en revisión: el director todavía no ha respondido.</p>
+              <p>Cuando haya una decisión te escribimos. Mientras tanto, puedes ver su estado en «Mis postulaciones».</p>
+{{ button(link, "Ver mis postulaciones") }}
+{% endblock %}

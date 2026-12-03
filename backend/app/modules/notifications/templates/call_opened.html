@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from "_button.html" import button %}
+{% block content %}
+              <p>El semillero <strong>{{ seedbed_name }}</strong> abrió convocatoria.</p>
+              <p>Cierra el <strong>{{ closes_on }}</strong> a las 23:59 y tiene <strong>{{ seats }}</strong> {{ "cupo" if seats == 1 else "cupos" }}.</p>
+{{ button(link, "Ver la ficha y postularme") }}
+              <p style="font-size:13px;color:#555555;">Recibes este correo porque pediste un aviso para esta convocatoria; este aviso ya se cumplió. Si no quieres más avisos, <a href="{{ revoke_link }}">revoca la autorización en «Mis datos y privacidad»</a>.</p>
+{% endblock %}

@@ -12,7 +12,7 @@ MODULES = sorted(p.name for p in MODULES_DIR.iterdir() if p.is_dir() and not p.n
 # Tables each module may query. Everything else goes through the owner's service.
 OWNED_TABLES = {
     "applications": {"application"},
-    "calls": {"open_call"},
+    "calls": {"open_call", "call_alert"},
     "catalog": {"seedbed", "research_line"},
     "identity": {"app_user"},
     "imports": set(),

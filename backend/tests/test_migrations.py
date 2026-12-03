@@ -12,6 +12,7 @@ EXPECTED_TABLES = {
     "seedbed",
     "research_line",
     "open_call",
+    "call_alert",
     "application",
     "application_number_counter",
     "consent",

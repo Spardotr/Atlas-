@@ -1,4 +1,4 @@
-"""Call HTTP routes (HU-32)."""
+"""Call HTTP routes (HU-32) and alerts of the next opening (HU-13)."""
 
 from __future__ import annotations
 
@@ -24,3 +24,23 @@ def open_call(actor: Actor, seedbed_id: UUID) -> tuple[dict[str, Any], int]:
 @login_required
 def update_call(actor: Actor, call_id: UUID) -> dict[str, Any]:
     return container().calls.update(actor, call_id, json_object())
+
+
+@bp.get("/me/call-alerts")
+@login_required
+def my_call_alerts(actor: Actor) -> dict[str, Any]:
+    return {"items": container().calls.alerts_of(actor)}
+
+
+@bp.put("/me/call-alerts/<uuid:seedbed_id>")
+@login_required
+def ask_call_alert(actor: Actor, seedbed_id: UUID) -> tuple[dict[str, Any], int]:
+    alert, created = container().calls.ask_alert(actor, seedbed_id)
+    return alert, 201 if created else 200
+
+
+@bp.delete("/me/call-alerts/<uuid:seedbed_id>")
+@login_required
+def cancel_call_alert(actor: Actor, seedbed_id: UUID) -> tuple[str, int]:
+    container().calls.cancel_alert(actor, seedbed_id)
+    return "", 204

@@ -1,10 +1,11 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AppRoutes from '../App'
 import { ApiStoreProvider } from '../api/ApiStore'
 import { aPostulacionDeEstudiante, horaBogota, type ApiMe, type ApiSeedbed, type ApiStudentApplication } from '../api/mappers'
+import { makeSemilleros } from '../data/seed'
 import { MockStoreProvider } from '../store'
 
 // Historias Should (fases 10 y 11) con datos reales, sobre un backend simulado que registra cada llamada.
@@ -275,5 +276,156 @@ describe('HU-27: respuesta en 48 horas o menos', () => {
     expect(noviembre).not.toHaveTextContent('Alerta')
     expect(screen.getByTestId('respuesta-2026-10')).toHaveTextContent('Sin datos')
     expect(screen.getByTestId('respuesta-2026-10')).not.toHaveTextContent('0 %')
+  })
+})
+
+describe('HU-13: pedir un aviso cuando abra la convocatoria', () => {
+  const CERRADA: ApiSeedbed = { ...FICHA, call: { ...FICHA.call!, status: 'closed', closes_on: '2026-11-01' } }
+  const AUTORIZACION = { id: 'a1', purpose: 'notices' as const, notice_version: 'v1.0', granted_at: '2026-12-01T15:00:00+00:00', revoked_at: null, status: 'valid' as const }
+  const AVISO = { seedbed: { id: 's1', name: FICHA.name }, created_at: '2026-12-01T15:00:00+00:00' }
+
+  /** Un estudiante cuyo estado en el backend cambia con cada llamada. */
+  function estudiante(inicial: { declarado?: boolean; autorizado?: boolean; aviso?: boolean } = {}) {
+    const e = { declarado: true, autorizado: false, aviso: false, ...inicial }
+    const perfil = () => ({ ...ANA, adult_declared_at: e.declarado ? ANA.adult_declared_at : null })
+    const cuerpos: unknown[] = []
+    const llamadas = backend(
+      {
+        'GET /me': () => ({ status: 200, body: perfil() }),
+        'GET /me/data': () => ({
+          status: 200,
+          body: { profile: perfil(), consents: e.autorizado ? [AUTORIZACION] : [], applications: [], call_alerts: e.aviso ? [AVISO] : [] },
+        }),
+        'POST /me/adult-declaration': () => { e.declarado = true; return { status: 200, body: { adult_declared_at: ANA.adult_declared_at } } },
+        'POST /me/consents': (body) => { cuerpos.push(body); e.autorizado = true; return { status: 201, body: AUTORIZACION } },
+        'PUT /me/call-alerts/s1': () => { e.aviso = true; return { status: 201, body: AVISO } },
+        'DELETE /me/call-alerts/s1': () => { e.aviso = false; return { status: 204 } },
+      },
+      [CERRADA, MATERIALES],
+    )
+    const cambios = () => llamadas.filter((l) => !l.startsWith('GET'))
+    return { cambios, cuerpos }
+  }
+
+  const casilla = () => screen.findByRole('checkbox', { name: /Avisarme por correo/ })
+
+  it('con la convocatoria cerrada aparece sin marcar y no guarda nada', async () => {
+    const { cambios } = estudiante()
+    abrir('/semilleros/s1')
+
+    expect(await casilla()).not.toBeChecked()
+    expect(cambios()).toEqual([])
+  })
+
+  it('al marcarla pide la autorización de avisos, sin marcar, y cancelar no guarda nada', async () => {
+    const { cambios } = estudiante()
+    abrir('/semilleros/s1')
+    await userEvent.click(await casilla())
+
+    const dialogo = screen.getByRole('dialog')
+    expect(within(dialogo).getByRole('checkbox', { name: /Autorizo a la Universidad/ })).not.toBeChecked()
+    expect(within(dialogo).getByRole('button', { name: 'Activar aviso' })).toBeDisabled()
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+
+    expect(await casilla()).not.toBeChecked()
+    expect(cambios()).toEqual([])
+  })
+
+  it('al aceptar registra la autorización aparte y después el aviso', async () => {
+    const { cambios, cuerpos } = estudiante()
+    abrir('/semilleros/s1')
+    await userEvent.click(await casilla())
+    await userEvent.click(screen.getByRole('checkbox', { name: /Autorizo a la Universidad/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Activar aviso' }))
+
+    await waitFor(async () => expect(await casilla()).toBeChecked())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(cambios()).toEqual(['POST /me/consents', 'PUT /me/call-alerts/s1'])
+    expect(cuerpos).toEqual([{ purpose: 'notices', notice_version: 'v1.0' }])
+  })
+
+  it('sin declaración de mayoría de edad también la pide', async () => {
+    const { cambios } = estudiante({ declarado: false })
+    abrir('/semilleros/s1')
+    await userEvent.click(await casilla())
+    await userEvent.click(screen.getByRole('checkbox', { name: /Autorizo a la Universidad/ }))
+    expect(screen.getByRole('button', { name: 'Activar aviso' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: /mayor de 18 años/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Activar aviso' }))
+
+    await waitFor(() => expect(cambios()).toEqual(['POST /me/adult-declaration', 'POST /me/consents', 'PUT /me/call-alerts/s1']))
+  })
+
+  it('con la autorización vigente no vuelve a preguntar', async () => {
+    const { cambios } = estudiante({ autorizado: true })
+    abrir('/semilleros/s1')
+    await userEvent.click(await casilla())
+
+    await waitFor(async () => expect(await casilla()).toBeChecked())
+    expect(cambios()).toEqual(['PUT /me/call-alerts/s1'])
+  })
+
+  it('si ya lo pidió aparece marcada, y desmarcarla lo cancela', async () => {
+    const { cambios } = estudiante({ autorizado: true, aviso: true })
+    abrir('/semilleros/s1')
+    expect(await casilla()).toBeChecked()
+    await userEvent.click(await casilla())
+
+    await waitFor(async () => expect(await casilla()).not.toBeChecked())
+    expect(cambios()).toEqual(['DELETE /me/call-alerts/s1'])
+  })
+
+  it('sin sesión pasa primero por el inicio de sesión y vuelve a la ficha', async () => {
+    backend({}, [CERRADA])
+    abrir('/semilleros/s1')
+    await userEvent.click(await casilla())
+
+    expect(ubicacion()).toBe('/ingresar?next=%2Fsemilleros%2Fs1')
+    expect(screen.getByRole('heading', { name: /Aviso de privacidad/ })).toBeInTheDocument()
+  })
+
+  it('no aparece con la convocatoria abierta, con cupos llenos ni para un director', async () => {
+    backend({}, [FICHA, { ...FICHA, id: 's3', name: 'Cupos Llenos', call: { ...FICHA.call!, seats: 2, accepted: 2 } }])
+    const { unmount } = abrir('/semilleros/s1')
+    expect(await screen.findByRole('button', { name: 'Quiero unirme' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Avisarme/ })).not.toBeInTheDocument()
+    unmount()
+
+    const { unmount: cerrar } = abrir('/semilleros/s3')
+    expect((await screen.findAllByText('Este semillero no tiene convocatoria abierta')).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('checkbox', { name: /Avisarme/ })).not.toBeInTheDocument()
+    cerrar()
+    vi.unstubAllGlobals()
+
+    backend(
+      { 'GET /me': { status: 200, body: DIRECTOR }, 'GET /seedbeds/s1': { status: 200, body: CERRADA }, 'GET /seedbeds/s1/applications': { status: 200, body: { items: [] } } },
+      [CERRADA],
+    )
+    abrir('/semilleros/s1')
+    expect(await screen.findByRole('link', { name: 'Administrar convocatoria' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Avisarme/ })).not.toBeInTheDocument()
+  })
+
+  it('«Mis datos» muestra los avisos y permite cancelarlos', async () => {
+    const { cambios } = estudiante({ autorizado: true, aviso: true })
+    abrir('/mi-cuenta')
+
+    expect(await screen.findByTestId('mi-aviso')).toHaveTextContent(FICHA.name)
+    await userEvent.click(screen.getByRole('button', { name: `Cancelar el aviso de ${FICHA.name}` }))
+
+    await waitFor(() => expect(screen.queryByTestId('mi-aviso')).not.toBeInTheDocument())
+    expect(cambios()).toEqual(['DELETE /me/call-alerts/s1'])
+  })
+
+  it('el prototipo no muestra la casilla en una ficha con la convocatoria cerrada', async () => {
+    const cerrada = makeSemilleros().find((x) => !x.convocatoria.abierta)!
+    render(
+      <MemoryRouter initialEntries={[`/semilleros/${cerrada.id}`]}>
+        <MockStoreProvider><AppRoutes /></MockStoreProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('heading', { level: 1, name: cerrada.nombre })).toBeInTheDocument()
+    expect(screen.getAllByText('Este semillero no tiene convocatoria abierta').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('checkbox', { name: /Avisarme/ })).not.toBeInTheDocument()
   })
 })

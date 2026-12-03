@@ -52,4 +52,8 @@ TEMPLATES: dict[str, Template] = {
     "new_application": _template("new_application", "Nueva postulación en {{ seedbed_name }}"),
     # HU-21: to the student, with the same result Atlas shows.
     "application_decided": _template("application_decided", "Resultado de tu postulación a {{ seedbed_name }}"),
+    # HU-14: to the students who asked for it, when a call opens.
+    "call_opened": _template("call_opened", "{{ seedbed_name }} abrió convocatoria"),
+    # HU-22: to the student, when the application is still unanswered after some days.
+    "application_pending": _template("application_pending", "Tu postulación a {{ seedbed_name }} sigue en revisión"),
 }

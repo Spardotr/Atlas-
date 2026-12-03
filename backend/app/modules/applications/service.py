@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -29,6 +30,7 @@ DECISIONS = ("accepted", "rejected")
 ACTIVE_APPLICATION_INDEX = "application_one_active_per_call"  # migration 002
 
 SUBMITTED_MESSAGE = "Postulación enviada"
+REMINDER_TEMPLATE = "application_pending"
 CONSENT_REQUIRED = "Acepta la autorización de tratamiento de datos antes de postularte."
 
 
@@ -44,6 +46,7 @@ class ApplicationService:
         consents: ConsentService,
         notifications: NotificationService,
         public_base_url: str,
+        reminder_days: int,
     ) -> None:
         self._db = db
         self._clock = clock
@@ -53,6 +56,7 @@ class ApplicationService:
         self._consents = consents
         self._notifications = notifications
         self._base_url = public_base_url.rstrip("/")
+        self._reminder_after = timedelta(days=reminder_days)
 
     # Students ----------------------------------------------------------------------------------
 
@@ -208,6 +212,7 @@ class ApplicationService:
                 if accepted >= call["seats"]:
                     raise Conflict("No hay cupos disponibles: aumenta los cupos antes de aceptar.", code="no_seats")
             repository.decide(conn, application_id, status=decision, decided_by=actor.id, at=now)
+            self._cancel_reminder(application_id)
             audit.record(
                 conn,
                 actor_id=actor.id,
@@ -241,7 +246,42 @@ class ApplicationService:
 
     def withdraw_open_for_student(self, student_id: UUID) -> int:
         with self._db.transaction() as conn:
-            return len(repository.withdraw_open_for_student(conn, student_id, at=self._clock.now()))
+            withdrawn = repository.withdraw_open_for_student(conn, student_id, at=self._clock.now())
+            for application_id in withdrawn:
+                self._cancel_reminder(application_id)
+        return len(withdrawn)
+
+    def enqueue_pending_reminders(self, now: datetime) -> int:
+        """HU-22: tell the student that an application is still under review. One reminder per
+        application, queued and marked in the same transaction. The worker calls it every hour."""
+        count = 0
+        while self._enqueue_reminder(now):
+            count += 1
+        return count
+
+    def _enqueue_reminder(self, now: datetime) -> bool:
+        with self._db.transaction() as conn:
+            row = repository.claim_reminder(conn, submitted_before=now - self._reminder_after, at=now)
+            if row is None:
+                return False
+            recipient = self._identity.contact_email(row["student_id"])
+            if recipient is not None:
+                call = self._calls.get(row["call_id"])
+                self._notifications.enqueue(
+                    recipient=recipient,
+                    template=REMINDER_TEMPLATE,
+                    payload={
+                        "application_id": str(row["id"]),
+                        "seedbed_name": self._catalog.notification_target(call["seedbed_id"])["name"],
+                        "number": row["number"],
+                        "link": f"{self._base_url}/mi-cuenta?tab=postulaciones",
+                    },
+                )
+        return True
+
+    def _cancel_reminder(self, application_id: UUID) -> None:
+        """An answered or withdrawn application no longer needs the reminder that is still queued."""
+        self._notifications.cancel_pending(template=REMINDER_TEMPLATE, match={"application_id": str(application_id)})
 
     def erase_answers_of_student(self, student_id: UUID) -> None:
         with self._db.transaction() as conn:

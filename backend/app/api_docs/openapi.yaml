@@ -43,7 +43,7 @@ tags:
   - name: Catálogo
     description: Fichas de los semilleros (HU-01, HU-02, HU-03, HU-04, HU-12, HU-29, HU-30)
   - name: Convocatorias
-    description: Abrir, cambiar y cerrar convocatorias (HU-32)
+    description: Abrir, cambiar y cerrar convocatorias, y avisos de apertura (HU-32, HU-13, HU-14)
   - name: Postulaciones
     description: Enviar, revisar y decidir postulaciones (HU-17, HU-18, HU-19, HU-21, HU-23, TH-04)
   - name: Privacidad
@@ -417,10 +417,10 @@ paths:
       - $ref: "#/components/parameters/SeedbedId"
     post:
       tags: [Convocatorias]
-      summary: Abrir una convocatoria (HU-32)
+      summary: Abrir una convocatoria (HU-32, HU-14)
       description: |
         Solo el director dueño. Una sola convocatoria abierta por semillero. Se cierra sola a las 23:59 (hora de
-        Bogotá) de `closes_on`.
+        Bogotá) de `closes_on`. Encola un correo para cada estudiante que pidió el aviso.
       operationId: openCall
       requestBody:
         required: true
@@ -491,7 +491,8 @@ paths:
       description: |
         Solo el director dueño. `status: closed` la cierra antes de tiempo, por ejemplo con los cupos llenos.
         Cerrar una convocatoria ya cerrada no hace nada; cambiar otros datos de una cerrada responde 409
-        `call_closed` (hay que abrir una nueva).
+        `call_closed` (hay que abrir una nueva). Una convocatoria que se cerró sola por fecha vuelve a abrirse
+        con un `closes_on` posterior, y eso también envía los avisos pedidos.
       operationId: updateCall
       requestBody:
         required: true
@@ -784,7 +785,8 @@ paths:
       summary: Revocar una autorización (HU-36)
       description: |
         Llena `revoked_at`: la autorización nunca se borra. Revocar `application` retira las postulaciones
-        abiertas; revocar `notices` detiene esos correos. Queda en `audit_event` con fecha y hora.
+        abiertas; revocar `notices` detiene esos correos y cancela los avisos de convocatoria. Queda en
+        `audit_event` con fecha y hora.
       operationId: revokeConsent
       responses:
         "200":
@@ -810,11 +812,101 @@ paths:
                 message: Esta autorización ya fue revocada.
                 field: null
 
+  /me/call-alerts:
+    get:
+      tags: [Convocatorias]
+      summary: Mis avisos de convocatoria activos (HU-13)
+      description: Solo estudiantes.
+      operationId: listCallAlerts
+      responses:
+        "200":
+          description: Los avisos que todavía no se han enviado ni cancelado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CallAlert"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /me/call-alerts/{seedbed_id}:
+    parameters:
+      - $ref: "#/components/parameters/SeedbedId"
+    put:
+      tags: [Convocatorias]
+      summary: Pedir un aviso cuando abra la convocatoria (HU-13)
+      description: |
+        Solo estudiantes que declararon la mayoría de edad y tienen vigente la autorización `notices`, que se
+        registra aparte con `POST /me/consents`. El aviso vale para la próxima apertura. Pedirlo otra vez no
+        crea otro.
+      operationId: askCallAlert
+      responses:
+        "200":
+          description: Ya lo había pedido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallAlert"
+        "201":
+          description: Aviso registrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallAlert"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: No se puede pedir el aviso en el estado actual.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                adult_declaration_required:
+                  value:
+                    code: adult_declaration_required
+                    message: Primero declara que eres mayor de edad.
+                    field: null
+                notices_consent_required:
+                  value:
+                    code: notices_consent_required
+                    message: Acepta la autorización de avisos por correo para pedir este aviso.
+                    field: null
+                call_open:
+                  value:
+                    code: call_open
+                    message: "La convocatoria de este semillero ya está abierta: puedes postularte."
+                    field: null
+    delete:
+      tags: [Convocatorias]
+      summary: Cancelar un aviso (HU-13)
+      description: Solo estudiantes. Cancelar un aviso que no existe no hace nada.
+      operationId: cancelCallAlert
+      responses:
+        "204":
+          description: Sin aviso activo para ese semillero.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /me/data:
     get:
       tags: [Privacidad]
       summary: Mis datos, postulaciones y autorizaciones (HU-33)
-      description: Solo estudiantes. Incluye cada autorización con su finalidad, fecha y versión del aviso, también las revocadas.
+      description: |
+        Solo estudiantes. Incluye los avisos de convocatoria activos y cada autorización con su finalidad, fecha
+        y versión del aviso, también las revocadas.
       operationId: getMyData
       responses:
         "200":
@@ -1629,6 +1721,20 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StudentApplication"
+        call_alerts:
+          type: array
+          description: Avisos de convocatoria activos (HU-13).
+          items:
+            $ref: "#/components/schemas/CallAlert"
+
+    CallAlert:
+      type: object
+      properties:
+        seedbed:
+          $ref: "#/components/schemas/SeedbedRef"
+        created_at:
+          type: string
+          format: date-time
 
     CorrectDataRequest:
       type: object

@@ -129,7 +129,7 @@ describe('Datos reales: la interfaz lee del backend', () => {
       '/areas': { status: 200, body: { items: ['Robótica y control'] } },
       '/seedbeds?page=1': { status: 200, body: { items: [FICHA], page: 1, page_size: 20, total: 1 } },
       '/me': { status: 200, body: yo },
-      '/me/data': { status: 200, body: { profile: yo, consents: [], applications: [] } },
+      '/me/data': { status: 200, body: { profile: yo, consents: [], applications: [], call_alerts: [] } },
     })
     render(
       <MemoryRouter initialEntries={['/']}>

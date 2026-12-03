@@ -45,6 +45,8 @@ def test_config_session_cookie_is_secure_by_default():
         ("DB_POOL_TIMEOUT", "rápido"),
         ("EMAIL_BACKEND", "paloma"),
         ("EMAIL_RECIPIENT_MODE", "everyone"),
+        ("APPLICATION_REMINDER_DAYS", "0"),
+        ("APPLICATION_REMINDER_DAYS", "pronto"),
     ],
 )
 def test_config_rejects_invalid_values(name, value):

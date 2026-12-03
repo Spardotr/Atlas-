@@ -45,6 +45,8 @@ class Config:
     smtp_user: str | None = None
     smtp_password: str | None = field(default=None, repr=False)
     smtp_from: str | None = None
+    # HU-22: days without an answer before the student gets the reminder.
+    application_reminder_days: int = 5
     db_pool_min_size: int = 1
     db_pool_max_size: int = 5
     db_pool_timeout: float = 10.0
@@ -79,6 +81,7 @@ class Config:
             smtp_user=_text(env, "SMTP_USER"),
             smtp_password=_text(env, "SMTP_PASSWORD"),
             smtp_from=_text(env, "SMTP_FROM"),
+            application_reminder_days=_positive(env, "APPLICATION_REMINDER_DAYS", 5),
             db_pool_min_size=_int(env, "DB_POOL_MIN_SIZE", 1),
             db_pool_max_size=_int(env, "DB_POOL_MAX_SIZE", 5),
             db_pool_timeout=_float(env, "DB_POOL_TIMEOUT", 10.0),
@@ -118,6 +121,13 @@ def _int(env: Mapping[str, str], name: str, default: int) -> int:
         return int(value)
     except ValueError:
         raise ConfigError(f"{name} must be an integer") from None
+
+
+def _positive(env: Mapping[str, str], name: str, default: int) -> int:
+    value = _int(env, name, default)
+    if value < 1:
+        raise ConfigError(f"{name} must be at least 1")
+    return value
 
 
 def _float(env: Mapping[str, str], name: str, default: float) -> float:

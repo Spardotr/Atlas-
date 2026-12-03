@@ -95,6 +95,13 @@ jobs:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: .github/scripts/railway-deploy.sh backend
 
+      # Same code as the backend. The RAILWAY_WORKER variable turns it on once the service exists.
+      - name: Deploy worker
+        if: steps.changes.outputs.backend == 'true' && vars.RAILWAY_WORKER == 'true'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: .github/scripts/railway-deploy.sh worker backend
+
       - name: Deploy frontend
         if: steps.changes.outputs.frontend == 'true'
         env:

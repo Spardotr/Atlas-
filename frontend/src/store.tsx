@@ -326,6 +326,7 @@ export function MockStoreProvider({ children }: { children: ReactNode }) {
       modo: 'mock',
       opcionesLogin: { google: false, devLogin: true },
       metricas: null,
+      areasConSemilleros: null,
       role,
       sesion,
       perfil,

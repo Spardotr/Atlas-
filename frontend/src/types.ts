@@ -79,7 +79,8 @@ export interface Autorizacion {
   revocadaAt?: string
 }
 
-export type EstadoPostulacion = 'Enviada' | 'Aceptada' | 'Rechazada' | 'Retirada'
+/** «En revisión» solo existe con datos reales (HU-23). */
+export type EstadoPostulacion = 'Enviada' | 'En revisión' | 'Aceptada' | 'Rechazada' | 'Retirada'
 
 export interface Postulacion {
   id: string
@@ -95,6 +96,7 @@ export interface Postulacion {
   periodo: '2026-2' | '2026-1'
   estado: EstadoPostulacion
   decisionAt?: string
+  cambioEstadoAt?: string // solo con datos reales: fecha del último cambio de estado (HU-23)
   autorizacionId: string | null
   revisada: boolean
 }
@@ -117,7 +119,7 @@ export interface Sesion {
   foto?: string
 }
 
-/** Indicadores agregados de GET /metrics (HU-24, HU-25, HU-26). Sin nombres ni correos. */
+/** Indicadores agregados de GET /metrics (HU-24 a HU-27). Sin nombres ni correos. */
 export interface Metricas {
   crecimiento: {
     periodoActual: string
@@ -130,6 +132,8 @@ export interface Metricas {
   }
   fichas: { total: number; verificadas: number; porcentaje: number | null; meta: number; desactualizadas: number }
   autorizacion: { periodo: string; total: number; autorizadas: number; porcentaje: number | null; meta: number; sinAutorizacion: number; alerta: boolean }
+  /** HU-27: un mes sin postulaciones medidas no tiene porcentaje. */
+  respuesta: { meta: number; meses: { mes: string; medidas: number; aTiempo: number | null; tarde: number | null; alerta: boolean }[] }
 }
 
 export interface AccesoBitacora {

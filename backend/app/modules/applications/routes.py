@@ -1,4 +1,4 @@
-"""Application HTTP routes (HU-17, HU-19, HU-21)."""
+"""Application HTTP routes (HU-17, HU-19, HU-21, HU-23)."""
 
 from __future__ import annotations
 
@@ -36,6 +36,12 @@ def seedbed_applications(actor: Actor, seedbed_id: UUID) -> dict[str, Any]:
 @login_required
 def get_application(actor: Actor, application_id: UUID) -> dict[str, Any]:
     return container().applications.get_for_director(actor, application_id)
+
+
+@bp.post("/applications/<uuid:application_id>/review")
+@login_required
+def review_application(actor: Actor, application_id: UUID) -> dict[str, Any]:
+    return container().applications.start_review(actor, application_id)
 
 
 @bp.post("/applications/<uuid:application_id>/decision")

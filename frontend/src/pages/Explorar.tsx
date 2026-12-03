@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, X } from 'lucide-react'
 import { useStore } from '../store'
 import { AREAS } from '../types'
@@ -13,7 +13,7 @@ const MAX_SUGERENCIAS = 6
 type Sugerencia = { tipo: 'Área' | 'Semillero' | 'Línea'; texto: string; id?: string }
 
 export default function Explorar() {
-  const { semilleros, role, sesion } = useStore()
+  const { semilleros, areasConSemilleros, role, sesion } = useStore()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
@@ -321,11 +321,18 @@ export default function Explorar() {
           )}
           <p className="mt-4 text-sm">O explora por área temática:</p>
           <div className="mt-2 flex flex-wrap justify-center gap-2">
-            {AREAS.map((a) => (
-              <button key={a} type="button" onClick={() => { setTexto(''); actualizar({ q: '', area: a }) }} className="rounded border border-unal-gris-oscuro bg-white px-2.5 py-0.5 text-sm hover:bg-gray-50">
-                {a}
-              </button>
-            ))}
+            {areasConSemilleros
+              ? // HU-03: enlaces, y solo a áreas con semilleros, para que ninguno lleve a otra búsqueda vacía.
+                areasConSemilleros.map((a) => (
+                  <Link key={a} to={`/?area=${encodeURIComponent(a)}`} className="rounded border border-unal-gris-oscuro bg-white px-2.5 py-0.5 text-sm hover:bg-gray-50">
+                    {a}
+                  </Link>
+                ))
+              : AREAS.map((a) => (
+                  <button key={a} type="button" onClick={() => { setTexto(''); actualizar({ q: '', area: a }) }} className="rounded border border-unal-gris-oscuro bg-white px-2.5 py-0.5 text-sm hover:bg-gray-50">
+                    {a}
+                  </button>
+                ))}
           </div>
           <button
             className="btn-primary mt-4"

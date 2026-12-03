@@ -26,19 +26,16 @@ export default function Ingresar() {
   const [selector, setSelector] = useState(false)
   const [otro, setOtro] = useState('')
   const [rechazo, setRechazo] = useState(false)
-  const [falloGoogle, setFalloGoogle] = useState(false)
   const [errorOtro, setErrorOtro] = useState('')
   // Con datos reales: Google si está configurado; cuentas de demostración solo en desarrollo local.
   const conGoogle = modo === 'api' && opcionesLogin.google
   const conDemo = modo === 'mock' || opcionesLogin.devLogin
 
-  // Al volver de Google con error, el aviso ya se aceptó: se muestra directamente el paso 2 con el motivo.
-  const errorRetorno = params.get('error')
+  // Al volver de Google con error, el aviso ya se aceptó: se muestra el paso 2 (AvisoIngreso explica el motivo).
+  const errorRetorno = params.get('login_error')
   useEffect(() => {
     if (!errorRetorno) return
     aceptarPrivacidad()
-    if (errorRetorno === 'domain') setRechazo(true)
-    else setFalloGoogle(true)
     // Solo depende del parámetro: aceptarPrivacidad es una función nueva en cada render del modo simulado.
   }, [errorRetorno])
 
@@ -97,11 +94,6 @@ export default function Ingresar() {
         <section className="card" aria-labelledby="cuenta">
           <h2 id="cuenta" className="section-title mb-3">Cuenta institucional</h2>
           <p className="mb-4 text-sm">Usa tu correo <strong>@unal.edu.co</strong> para continuar. Atlas no almacena contraseñas.</p>
-          {falloGoogle && (
-            <div className="mb-4">
-              <Alerta tono="error">No pudimos completar el inicio de sesión con Google. Intenta de nuevo.</Alerta>
-            </div>
-          )}
           {modo === 'api' && !conGoogle && !conDemo && (
             <div className="mb-4">
               <Alerta tono="error">El inicio de sesión no está disponible en este momento.</Alerta>

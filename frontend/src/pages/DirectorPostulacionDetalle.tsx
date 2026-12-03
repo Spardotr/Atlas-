@@ -22,6 +22,7 @@ export default function DirectorPostulacionDetalle() {
   if (!permitido || !p || !s) return <NoPermiso mensaje="No tienes permiso para ver esta postulación" />
 
   const retirada = p.estado === 'Retirada'
+  const pendiente = p.estado === 'Enviada' || p.estado === 'En revisión'
   const sinCupos = s.convocatoria.aceptados >= s.convocatoria.cupos
 
   return (
@@ -58,13 +59,13 @@ export default function DirectorPostulacionDetalle() {
         </section>
       )}
 
-      {p.estado === 'Enviada' && (
+      {pendiente && (
         <div className="mt-6 flex flex-wrap justify-end gap-3">
           <button className="btn-danger" onClick={() => setConfirmar('Rechazada')}>Rechazar</button>
           <button className="btn-primary" disabled={sinCupos} onClick={() => setConfirmar('Aceptada')}>Aceptar</button>
         </div>
       )}
-      {p.estado === 'Enviada' && sinCupos && (
+      {pendiente && sinCupos && (
         <p className="mt-2 text-right text-sm text-unal-gris-oscuro" role="note">
           No puedes aceptar: los cupos están llenos. Aumenta los cupos en <Link to="/director/convocatoria" className="font-semibold text-unal-verde-oscuro underline">Convocatoria</Link> para aceptar más postulaciones.
         </p>

@@ -16,7 +16,11 @@ OWNED_TABLES = {
     "catalog": {"seedbed", "research_line"},
     "identity": {"app_user"},
     "imports": set(),
-    "metrics": {"analytics.application_fact", "analytics.seedbed_record"},
+    "metrics": {
+        "analytics.application_fact",
+        "analytics.application_response_time",
+        "analytics.seedbed_record",
+    },
     "notifications": {"outbox_email"},
     "privacy": {"consent"},
 }

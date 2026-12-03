@@ -1,6 +1,11 @@
-"""Phase 6: indicators (HU-24, HU-25, HU-26)."""
+"""Phases 6 and 10: indicators (HU-24 to HU-27)."""
+
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
+
+from app.modules.metrics.service import last_months
+from app.shared.clock import BOGOTA
 
 from tests.factories import (
     insert_application,
@@ -29,7 +34,8 @@ def _applications(conn, term, count, *, authorized=True):
 
 
 def _metrics(app, conn):
-    vice_dean = make_vice_dean(conn)
+    found = conn.execute("SELECT id FROM app_user WHERE role = 'vice_dean'").fetchone()
+    vice_dean = found or make_vice_dean(conn)
     response = sign_in(app.test_client(), vice_dean["id"]).get("/api/v1/metrics")
     assert response.status_code == 200
     return response.get_json()
@@ -132,3 +138,121 @@ def test_indicators_are_only_for_the_vice_dean(app, conn, role):
 
     assert sign_in(app.test_client(), user["id"]).get("/api/v1/metrics").status_code == 403
     assert app.test_client().get("/api/v1/metrics").status_code == 401
+
+
+# HU-27 -----------------------------------------------------------------------------------------
+# The view compares with the database's now(), so these tests work around the real date.
+
+HOURS_48 = timedelta(hours=48)
+
+
+@pytest.fixture
+def today(clock):
+    clock.set(datetime.now(BOGOTA))
+    return clock.now()
+
+
+def _application(conn, submitted_at, status="submitted", changed_at=None):
+    """Answered or withdrawn at `changed_at`."""
+    values = {"submitted_at": submitted_at, "status": status, "status_changed_at": changed_at or submitted_at}
+    if status in ("accepted", "rejected"):
+        values |= {"decided_at": changed_at, "decided_by": insert_user(conn)}
+    insert_application(conn, **values)
+
+
+def _response_time(app, conn, submitted_at):
+    """The month of `submitted_at` in the dashboard."""
+    block = _metrics(app, conn)["response_time"]
+    month = submitted_at.astimezone(BOGOTA).strftime("%Y-%m")
+    return next(item for item in block["months"] if item["month"] == month)
+
+
+def test_hu27_shows_the_monthly_percentage_against_the_90_goal(app, conn, today):
+    sent = today - timedelta(days=20)
+    for hours in (1, 24, 47):
+        _application(conn, sent, "accepted", sent + timedelta(hours=hours))
+    _application(conn, sent, "rejected", sent + timedelta(hours=49))
+
+    assert _metrics(app, conn)["response_time"]["goal_pct"] == 90
+    month = _response_time(app, conn, sent)
+    assert (month["measured"], month["on_time_pct"], month["late_pct"]) == (4, 75.0, 25.0)
+
+
+def test_hu27_the_limit_is_48_hours_to_the_second(app, conn, today):
+    sent = today - timedelta(days=20)
+    _application(conn, sent, "accepted", sent + HOURS_48)
+    assert _response_time(app, conn, sent)["on_time_pct"] == 100.0
+
+    _application(conn, sent, "accepted", sent + HOURS_48 + timedelta(seconds=1))
+    assert _response_time(app, conn, sent)["on_time_pct"] == 50.0
+
+
+@pytest.mark.parametrize("status", ["submitted", "in_review"])
+def test_hu27_undecided_after_48_hours_is_late(app, conn, today, status):
+    sent = today - timedelta(hours=49)
+    _application(conn, sent, status)
+
+    month = _response_time(app, conn, sent)
+    assert (month["measured"], month["late_pct"]) == (1, 100.0)
+
+
+def test_hu27_withdrawn_after_48_hours_is_late_and_before_is_not_measured(app, conn, today):
+    sent = today - timedelta(days=20)
+    _application(conn, sent, "withdrawn", sent + timedelta(hours=10))
+    assert _response_time(app, conn, sent)["measured"] == 0
+
+    _application(conn, sent, "withdrawn", sent + timedelta(hours=60))
+    month = _response_time(app, conn, sent)
+    assert (month["measured"], month["late_pct"]) == (1, 100.0)
+
+
+def test_hu27_applications_under_48_hours_old_are_not_measured(app, conn, today):
+    sent = today - timedelta(hours=47)
+    _application(conn, sent, "in_review")
+
+    assert _response_time(app, conn, sent)["measured"] == 0
+
+
+@pytest.mark.parametrize(("late", "alert"), [(3, False), (4, True)])
+def test_hu27_more_than_15_percent_late_raises_kri_1(app, conn, today, late, alert):
+    sent = today - timedelta(days=20)
+    for index in range(20):
+        hours = 72 if index < late else 5
+        _application(conn, sent, "accepted", sent + timedelta(hours=hours))
+
+    month = _response_time(app, conn, sent)
+    assert month["late_pct"] == late * 5.0  # 15.0 % is not more than 15 %
+    assert month["kri1_alert"] is alert
+
+
+def test_hu27_a_month_without_measured_applications_has_no_percentage(app, conn, today):
+    months = _metrics(app, conn)["response_time"]["months"]
+
+    assert len(months) == 6
+    assert {(m["on_time_pct"], m["late_pct"], m["measured"], m["kri1_alert"]) for m in months} == {(None, None, 0, False)}
+    assert months[-1]["month"] == today.strftime("%Y-%m")
+
+
+def test_hu27_months_follow_the_bogota_calendar(conn, today):
+    """11 p. m. of the last day of a month in Bogotá is already the next month in UTC."""
+    first_day = today.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    sent = first_day - timedelta(hours=1)
+    assert sent.astimezone(timezone.utc).month == first_day.month
+    _application(conn, sent, "accepted", sent + timedelta(hours=1))
+
+    rows = conn.execute("SELECT month FROM analytics.application_response_time").fetchall()
+
+    assert [row["month"] for row in rows] == [sent.date().replace(day=1)]
+
+
+def test_hu27_last_months_cross_the_year():
+    assert last_months(date(2027, 2, 14), 4) == [date(2026, 11, 1), date(2026, 12, 1), date(2027, 1, 1), date(2027, 2, 1)]
+
+
+def test_hu27_never_shows_names_or_emails(app, conn, today):
+    columns = conn.execute(
+        "SELECT column_name FROM information_schema.columns "
+        "WHERE table_schema = 'analytics' AND table_name = 'application_response_time'"
+    ).fetchall()
+
+    assert {c["column_name"] for c in columns} == {"month", "on_time", "late", "measured"}

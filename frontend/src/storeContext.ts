@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type {
   AccesoBitacora,
+  Area,
   Autorizacion,
   CorreoSimulado,
   FinalidadAut,
@@ -39,6 +40,8 @@ export interface Store {
   sesion: Sesion | null
   perfil: Perfil | null
   semilleros: Semillero[]
+  /** Áreas con al menos un semillero (HU-03). Con null, como en el prototipo, se muestran todas. */
+  areasConSemilleros: readonly Area[] | null
   postulaciones: Postulacion[]
   autorizaciones: Autorizacion[]
   metricas: Metricas | null

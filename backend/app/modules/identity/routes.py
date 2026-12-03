@@ -1,10 +1,10 @@
-"""Sign-in, sign-out, the current user and the adult declaration (HU-08, HU-09, HU-15)."""
+"""Sign-in, sign-out, the current user and the adult declaration (HU-08, HU-09, HU-10, HU-15)."""
 
 from __future__ import annotations
 
 import logging
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from flask import Blueprint, redirect, request, session
 from werkzeug.wrappers import Response
@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 bp = Blueprint("identity", __name__)
 
 NEXT_KEY = "login_next"
+FAILURES_KEY = "login_failures"
+FAILURES_FOR_HELP = 3
 
 
 def safe_next(value: str | None) -> str:
@@ -57,15 +59,15 @@ def callback() -> Response:
     services = container()
     next_path = safe_next(session.pop(NEXT_KEY, None))
     if services.identity_provider is None:
-        return redirect("/ingresar?error=login_unavailable")
+        return _login_failed(next_path, "login_failed")
     try:
         identity = services.identity_provider.fetch_identity()
         actor = services.identity.sign_in(identity)
     except IdentityProviderError as error:
         logger.info("Sign-in failed at the provider (%s)", error)
-        return redirect("/ingresar?error=login_failed")
+        return _login_failed(next_path, "access_denied" if str(error) == "access_denied" else "login_failed")
     except PermissionDenied:
-        return redirect("/ingresar?error=domain")
+        return _login_failed(next_path, "domain_not_allowed")
     sign_in_session(actor.id, picture=identity.picture if services.config.profile_picture_enabled else None)
     return redirect(next_path)
 
@@ -104,6 +106,22 @@ def me(actor: Actor) -> dict[str, Any]:
 @login_required
 def declare_adult(actor: Actor) -> dict[str, Any]:
     return {"adult_declared_at": container().identity.declare_adult(actor)}
+
+
+def _login_failed(next_path: str, code: str) -> Response:
+    """HU-10: back to the page it came from, with the reason. The email never travels in the URL.
+
+    Consecutive failures are counted in the session, which is why it is not cleared here; signing in
+    starts a new one.
+    """
+    failures = session.get(FAILURES_KEY, 0) + 1
+    session[FAILURES_KEY] = failures
+    parts = urlsplit(next_path)
+    query = [(key, value) for key, value in parse_qsl(parts.query) if key not in ("login_error", "login_help")]
+    query.append(("login_error", code))
+    if failures >= FAILURES_FOR_HELP:
+        query.append(("login_help", "1"))
+    return redirect(urlunsplit(("", "", parts.path, urlencode(query), parts.fragment)))
 
 
 def _me(actor: Actor) -> dict[str, Any]:

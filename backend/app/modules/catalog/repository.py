@@ -27,24 +27,31 @@ _MATCHES = """
 """
 
 
-def search(conn: Connection, *, query: str | None, limit: int, offset: int) -> tuple[list[dict[str, Any]], int]:
-    params = {"q": query, "limit": limit, "offset": offset}
+def search(
+    conn: Connection, *, query: str | None, area: str | None, limit: int, offset: int
+) -> tuple[list[dict[str, Any]], int]:
+    params = {"q": query, "area": area, "limit": limit, "offset": offset}
     needle = "WITH needle AS (SELECT lower(atlas_unaccent(%(q)s::text)) AS q)"
+    where = f"(%(area)s::text IS NULL OR s.area = %(area)s) AND ({_MATCHES})"
     total = conn.execute(
-        f"{needle} SELECT count(*) AS n FROM seedbed s, needle WHERE {_MATCHES}", params
+        f"{needle} SELECT count(*) AS n FROM seedbed s, needle WHERE {where}", params
     ).fetchone()["n"]
     rows = conn.execute(
         f"""
         {needle}
         SELECT {COLUMNS}
         FROM seedbed s, needle
-        WHERE {_MATCHES}
+        WHERE {where}
         ORDER BY lower(atlas_unaccent(s.name)), s.id
         LIMIT %(limit)s OFFSET %(offset)s
         """,
         params,
     ).fetchall()
     return rows, total
+
+
+def areas_in_use(conn: Connection) -> set[str]:
+    return {row["area"] for row in conn.execute("SELECT DISTINCT area FROM seedbed")}
 
 
 def get(conn: Connection, seedbed_id: UUID, *, for_update: bool = False) -> dict[str, Any] | None:

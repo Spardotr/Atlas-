@@ -1,8 +1,8 @@
-"""Indicators of the dashboard (HU-24, HU-25, HU-26). Only aggregated figures leave this module."""
+"""Indicators of the dashboard (HU-24 to HU-27). Only aggregated figures leave this module."""
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 from app.modules.metrics import repository
@@ -13,11 +13,24 @@ from app.shared.db import Database
 GROWTH_GOAL_PCT = 30.0
 VERIFIED_GOAL_PCT = 85.0
 AUTHORIZED_GOAL_PCT = 100.0
+RESPONSE_GOAL_PCT = 90.0  # KPI-1: answered within 48 hours
+KRI1_LIMIT_PCT = 15.0  # KRI 1: alert when more than this share takes longer
+RESPONSE_MONTHS = 6
 STALE_AFTER = timedelta(days=182)  # six months without updates
 
 
 def _pct(part: int, whole: int) -> float | None:
     return None if whole == 0 else round(part * 100 / whole, 1)
+
+
+def last_months(today: date, count: int) -> list[date]:
+    """First day of the current month and of the previous ones, oldest first."""
+    months = []
+    year, month = today.year, today.month
+    for _ in range(count):
+        months.append(date(year, month, 1))
+        year, month = (year - 1, 12) if month == 1 else (year, month - 1)
+    return months[::-1]
 
 
 class MetricsService:
@@ -33,6 +46,7 @@ class MetricsService:
             per_term = repository.applications_per_term(conn, [current, previous])
             records = repository.record_status(conn, stale_before=self._clock.now() - STALE_AFTER)
             coverage = repository.authorization_coverage(conn, current)  # applications of the current term
+            response = repository.response_time_per_month(conn)
         return {
             "application_growth": self._growth(current, previous, per_term),
             "verified_records": {
@@ -52,6 +66,26 @@ class MetricsService:
                 "unauthorized_count": coverage["total"] - coverage["authorized"],
                 "alert": coverage["total"] > coverage["authorized"],
             },
+            "response_time": {
+                "goal_pct": RESPONSE_GOAL_PCT,
+                "months": [
+                    self._month(month, response.get(month))
+                    for month in last_months(bogota_today(self._clock), RESPONSE_MONTHS)
+                ],
+            },
+        }
+
+    @staticmethod
+    def _month(month: date, row: dict[str, Any] | None) -> dict[str, Any]:
+        """HU-27. Without measured applications there is no percentage: «Sin datos», not 0 %."""
+        on_time, late, measured = (row["on_time"], row["late"], row["measured"]) if row else (0, 0, 0)
+        return {
+            "month": month.strftime("%Y-%m"),
+            "measured": measured,
+            "on_time_pct": _pct(on_time, measured),
+            "late_pct": _pct(late, measured),
+            # Compared before rounding: 15.04 % is already more than 15 %.
+            "kri1_alert": late * 100 > KRI1_LIMIT_PCT * measured,
         }
 
     @staticmethod

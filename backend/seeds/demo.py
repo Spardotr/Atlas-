@@ -227,8 +227,8 @@ def load_applications(conn, submissions, current_calls, previous_calls) -> None:
         conn.execute(
             """
             INSERT INTO application (number, call_id, student_id, consent_id, availability, motivation, status,
-                                     submitted_at, decided_at, decided_by)
-            VALUES (next_application_number(%s::integer), %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                     submitted_at, decided_at, decided_by, status_changed_at)
+            VALUES (next_application_number(%s::integer), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 submitted.year,
@@ -241,6 +241,7 @@ def load_applications(conn, submissions, current_calls, previous_calls) -> None:
                 submitted,
                 submitted + timedelta(days=2) if decided else None,
                 item["director_id"] if decided else None,
+                submitted + timedelta(days=2) if decided else submitted,
             ),
         )
 

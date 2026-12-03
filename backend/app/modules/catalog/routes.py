@@ -19,13 +19,19 @@ MAX_QUERY_LENGTH = 100
 
 @bp.get("/seedbeds")
 def list_seedbeds() -> dict[str, Any]:
-    """HU-01, HU-02: public catalog, 20 per page in alphabetical order, optional keyword."""
+    """HU-01, HU-02, HU-03: public catalog, 20 per page in alphabetical order, optional keyword and area."""
     query = (request.args.get("q") or "").strip() or None
     if query is not None and len(query) > MAX_QUERY_LENGTH:
         raise ValidationFailed(f"La búsqueda admite máximo {MAX_QUERY_LENGTH} caracteres.", code="too_long", field="q")
-    result = container().catalog.search(query, query_page())
+    area = (request.args.get("area") or "").strip() or None
+    result = container().catalog.search(query, query_page(), area)
     _attach_calls(result["items"])
     return result
+
+
+@bp.get("/areas")
+def list_areas() -> dict[str, Any]:
+    return {"items": container().catalog.areas()}
 
 
 @bp.get("/seedbeds/<uuid:seedbed_id>")

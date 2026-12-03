@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { StoreContext, type Store, type Toast } from '../storeContext'
-import { VERSION_AVISO, type Autorizacion, type Metricas, type Perfil, type Postulacion, type Role, type Semillero, type Sesion } from '../types'
+import { VERSION_AVISO, type Area, type Autorizacion, type Metricas, type Perfil, type Postulacion, type Role, type Semillero, type Sesion } from '../types'
 import { uid } from '../lib/utils'
 import { api, ApiError } from './client'
 import {
   aAutorizacion,
+  aEstado,
   aMetricas,
   aPerfil,
   aPostulacionDeDirector,
   aPostulacionDeEstudiante,
   aSemillero,
   aSesion,
+  horaBogota,
   semestreNumero,
   type ApiConsent,
   type ApiDirectorApplication,
@@ -27,6 +29,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
   const [intento, setIntento] = useState(0)
   const [opcionesLogin, setOpcionesLogin] = useState({ google: false, devLogin: false })
   const [semilleros, setSemilleros] = useState<Semillero[]>([])
+  const [areasConSemilleros, setAreasConSemilleros] = useState<Area[] | null>(null)
   const [sesion, setSesion] = useState<Sesion | null>(null)
   const [perfil, setPerfil] = useState<Perfil | null>(null)
   const [postulaciones, setPostulaciones] = useState<Postulacion[]>([])
@@ -120,8 +123,13 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
     setEstadoCarga('cargando')
     ;(async () => {
       try {
-        const [opciones] = await Promise.all([api<{ google: boolean; dev_login: boolean }>('/auth/options'), cargarCatalogo()])
+        const [opciones, areas] = await Promise.all([
+          api<{ google: boolean; dev_login: boolean }>('/auth/options'),
+          api<{ items: Area[] }>('/areas').catch(() => null), // sin esta lista se muestran todas las áreas
+          cargarCatalogo(),
+        ])
         if (!vigente) return
+        setAreasConSemilleros(areas?.items ?? null)
         setOpcionesLogin({ google: opciones.google, devLogin: opciones.dev_login })
         await recargarCuenta()
         if (vigente) setEstadoCarga('listo')
@@ -235,7 +243,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
           semilleroId,
           correo: sesion?.correo ?? '',
           ...datos,
-          fechaEnvio: r.submitted_at,
+          fechaEnvio: horaBogota(r.submitted_at),
           periodo: '2026-2',
           estado: 'Enviada',
           autorizacionId: 'registrada',
@@ -292,6 +300,24 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       }
     },
     [postulaciones, recargarCuenta, refrescarSemillero, toast, avisarError],
+  )
+
+  /** Abrir el detalle: queda registrado quién la abrió (TH-04) y pasa a revisión (HU-23). */
+  const abrirPostulacion = useCallback(
+    async (id: string) => {
+      try {
+        await api(`/applications/${id}`)
+        const r = await api<{ status: string; status_changed_at: string }>(`/applications/${id}/review`, { method: 'POST' })
+        setPostulaciones((prev) =>
+          prev.map((p) =>
+            p.id === id ? { ...p, estado: aEstado(r.status), cambioEstadoAt: horaBogota(r.status_changed_at), revisada: true } : p,
+          ),
+        )
+      } catch (e) {
+        avisarError(e)
+      }
+    },
+    [avisarError],
   )
 
   const actualizarSemillero: Store['actualizarSemillero'] = useCallback(
@@ -365,6 +391,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       sesion,
       perfil,
       semilleros,
+      areasConSemilleros,
       postulaciones,
       autorizaciones,
       metricas,
@@ -383,7 +410,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       autorizacionVigente,
       revocar,
       enviarPostulacion,
-      abrirPostulacion: () => undefined,
+      abrirPostulacion,
       decidir,
       retirarPostulacion: noDisponible,
       actualizarSemillero,
@@ -394,8 +421,8 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       resetear: noDisponible,
     }),
     [
-      opcionesLogin, sesion, perfil, semilleros, postulaciones, autorizaciones, metricas, toasts, showHU, privacidadOk,
-      toast, loginAs, logout, declararMayorEdad, autorizar, autorizacionVigente, revocar, enviarPostulacion, decidir,
+      opcionesLogin, sesion, perfil, semilleros, areasConSemilleros, postulaciones, autorizaciones, metricas, toasts, showHU, privacidadOk,
+      toast, loginAs, logout, declararMayorEdad, autorizar, autorizacionVigente, revocar, enviarPostulacion, abrirPostulacion, decidir,
       noDisponible, actualizarSemillero, actualizarConvocatoria, reclamarFicha, actualizarPerfil, eliminarPerfil,
     ],
   )

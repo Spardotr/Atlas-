@@ -54,12 +54,12 @@ describe('Datos reales: traducción de la API (HU-04, HU-12, HU-19)', () => {
   it('sin declaración de mayoría de edad no hay perfil (HU-15)', () => {
     const base = { id: 'u', email: 'a@unal.edu.co', full_name: null, program: null, semester: null, role: 'student' as const }
     expect(aPerfil({ ...base, adult_declared_at: null })).toBeNull()
-    expect(aPerfil({ ...base, adult_declared_at: '2026-11-01T10:00:00-05:00' })?.mayorEdadAt).toBe('2026-11-01T10:00:00-05:00')
+    expect(aPerfil({ ...base, adult_declared_at: '2026-11-01T10:00:00-05:00' })?.mayorEdadAt).toBe('2026-11-01T10:00:00')
   })
 
   it('una postulación retirada llega al director sin datos personales (HU-35)', () => {
     const p = aPostulacionDeDirector(
-      { id: 'p1', number: 'ATL-2026-0001', status: 'withdrawn', submitted_at: '2026-11-10T10:00:00-05:00', decided_at: null, term: '2026-2', form: null },
+      { id: 'p1', number: 'ATL-2026-0001', status: 'withdrawn', submitted_at: '2026-11-10T10:00:00-05:00', decided_at: null, status_changed_at: '2026-11-10T10:00:00-05:00', term: '2026-2', form: null },
       'b1d5',
     )
     expect(p.estado).toBe('Retirada')
@@ -71,6 +71,7 @@ describe('Datos reales: traducción de la API (HU-04, HU-12, HU-19)', () => {
       application_growth: { current_term: '2026-2', previous_term: '2026-1', current: 17, previous: 15, variation_pct: 13.3, goal_pct: 30, below_goal: true },
       verified_records: { total: 26, verified: 14, verified_pct: 53.8, goal_pct: 85, stale_count: 3 },
       authorized_applications: { term: '2026-2', total: 17, authorized: 16, authorized_pct: 94.1, goal_pct: 100, unauthorized_count: 1, alert: true },
+      response_time: { goal_pct: 90, months: [] },
     }
     const k = aMetricas(m)
     expect(k.crecimiento.bajoMeta).toBe(true)
@@ -95,6 +96,7 @@ describe('Datos reales: la interfaz lee del backend', () => {
   it('muestra el catálogo del backend sin sesión (HU-01)', async () => {
     backend({
       '/auth/options': { status: 200, body: { google: true, dev_login: false } },
+      '/areas': { status: 200, body: { items: ['Robótica y control'] } },
       '/seedbeds?page=1': { status: 200, body: { items: [FICHA], page: 1, page_size: 20, total: 1 } },
       '/me': { status: 401, body: { code: 'authentication_required', message: 'Debes iniciar sesión para continuar.', field: null } },
     })
@@ -124,6 +126,7 @@ describe('Datos reales: la interfaz lee del backend', () => {
     }
     backend({
       '/auth/options': { status: 200, body: { google: true, dev_login: false } },
+      '/areas': { status: 200, body: { items: ['Robótica y control'] } },
       '/seedbeds?page=1': { status: 200, body: { items: [FICHA], page: 1, page_size: 20, total: 1 } },
       '/me': { status: 200, body: yo },
       '/me/data': { status: 200, body: { profile: yo, consents: [], applications: [] } },

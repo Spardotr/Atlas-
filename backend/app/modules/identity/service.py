@@ -30,7 +30,7 @@ PROGRAMS = (
 MAX_SEMESTER = 10  # the form offers 1 to 9 and "10 o más"
 PROFILE_FIELDS = ("full_name", "program", "semester")
 
-DOMAIN_REJECTED = "Ingresa con tu correo institucional @unal.edu.co."
+DOMAIN_REJECTED = "Solo puedes entrar con tu correo @unal.edu.co"
 ADULT_DECLARATION_REQUIRED = "Primero declara que eres mayor de edad."
 
 

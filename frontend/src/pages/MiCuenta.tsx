@@ -159,7 +159,7 @@ export default function MiCuenta() {
 
       {tab === 'postulaciones' && (
         <section id="panel-postulaciones" role="tabpanel" aria-labelledby="tab-postulaciones">
-          <h2 id="t-post" className="section-title mb-3">Mis postulaciones<HU id="HU-21" /></h2>
+          <h2 id="t-post" className="section-title mb-3">Mis postulaciones<HU id="HU-21" />{modo === 'api' && <HU id="HU-23" />}</h2>
           {misPost.length === 0 ? (
             <div className="card text-sm">Todavía no te has postulado a ningún semillero. <Link to="/" className="font-semibold text-unal-verde-oscuro underline">Explorar semilleros</Link></div>
           ) : (
@@ -171,7 +171,7 @@ export default function MiCuenta() {
                     <div>
                       <Link to={`/semilleros/${p.semilleroId}`} className="font-semibold hover:underline">{s?.nombre}</Link>
                       <p className="text-xs text-unal-gris-oscuro">{p.numero} · enviada el {fmtFechaHora(p.fechaEnvio)}</p>
-                      {p.decisionAt && <p className="text-xs text-unal-gris-oscuro">Último cambio: {fmtFechaHora(p.decisionAt)}</p>}
+                      {(p.cambioEstadoAt ?? p.decisionAt) && <p className="text-xs text-unal-gris-oscuro">Último cambio: {fmtFechaHora((p.cambioEstadoAt ?? p.decisionAt)!)}</p>}
                     </div>
                     <div className="flex items-center gap-3">
                       <BadgeEstado e={p.estado} />

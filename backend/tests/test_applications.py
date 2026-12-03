@@ -1,14 +1,16 @@
-"""Phase 4: applications (HU-17, HU-18, HU-19, HU-21)."""
+"""Phases 4 and 10: applications (HU-17, HU-18, HU-19, HU-21, HU-23) and the record of reads (TH-04)."""
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pytest
+from psycopg.errors import RestrictViolation
 
 from app.modules.applications.service import FORM_FIELDS
 from app.modules.notifications.senders.console import ConsoleSender
 from app.modules.notifications.service import OutboxDispatcher, RecipientPolicy
 from app.modules.notifications.templates import TEMPLATES
+from app.shared import audit
 from app.shared.clock import BOGOTA
 from tests.factories import (
     VALID_FORM,
@@ -232,15 +234,17 @@ def test_hu19_decision_is_recorded_with_date_time_and_audit(app, conn, clock, se
     row = conn.execute("SELECT decided_at, decided_by FROM application WHERE id = %s", (application_id,)).fetchone()
     assert row["decided_at"] == clock.now()
     assert row["decided_by"] == setting["director"]["id"]
-    audit = conn.execute(
+    events = conn.execute(
         "SELECT actor_id, action, detail, occurred_at FROM audit_event WHERE entity_id = %s", (application_id,)
-    ).fetchone()
-    assert audit == {
-        "actor_id": setting["director"]["id"],
-        "action": "application_decided",
-        "detail": {"decision": "accepted"},
-        "occurred_at": clock.now(),
-    }
+    ).fetchall()
+    assert events == [
+        {
+            "actor_id": setting["director"]["id"],
+            "action": "application_decided",
+            "detail": {"decision": "accepted"},
+            "occurred_at": clock.now(),
+        }
+    ]
 
 
 def test_hu19_cannot_decide_twice(app, setting):
@@ -305,3 +309,187 @@ def test_hu21_list_is_only_for_students(client, conn):
     director = make_director(conn)
 
     assert sign_in(client, director["id"]).get("/api/v1/me/applications").status_code == 403
+
+
+# HU-23 -----------------------------------------------------------------------------------------
+
+
+def _mine(app, setting):
+    return sign_in(app.test_client(), setting["student"]["id"]).get("/api/v1/me/applications").get_json()["items"]
+
+
+def _changed_at(item):
+    return datetime.fromisoformat(item["status_changed_at"])
+
+
+def test_hu23_each_application_shows_its_status_and_the_date_of_the_last_change(app, clock, setting):
+    application_id = _submit(app, setting).get_json()["id"]
+    submitted_at = clock.now()
+    director = sign_in(app.test_client(), setting["director"]["id"])
+    steps = [("submitted", submitted_at)]
+
+    clock.set(submitted_at + timedelta(hours=3))
+    director.post(f"/api/v1/applications/{application_id}/review")
+    steps.append(("in_review", clock.now()))
+    (item,) = _mine(app, setting)
+    assert (item["status"], _changed_at(item)) == steps[-1]
+
+    clock.set(submitted_at + timedelta(hours=30))
+    director.post(f"/api/v1/applications/{application_id}/decision", json={"decision": "accepted"})
+    (item,) = _mine(app, setting)
+    assert (item["status"], _changed_at(item)) == ("accepted", clock.now())
+
+
+def test_hu23_a_new_application_is_submitted_since_it_was_sent(app, clock, setting):
+    _submit(app, setting)
+
+    (item,) = _mine(app, setting)
+    assert (item["status"], _changed_at(item)) == ("submitted", clock.now())
+
+
+def test_hu23_revoking_the_consent_dates_the_withdrawal(app, clock, setting):
+    _submit(app, setting)
+    clock.set(clock.now() + timedelta(days=1))
+
+    sign_in(app.test_client(), setting["student"]["id"]).post(
+        f"/api/v1/me/consents/{setting['student']['consent_id']}/revocation"
+    )
+
+    (item,) = _mine(app, setting)
+    assert (item["status"], _changed_at(item)) == ("withdrawn", clock.now())
+
+
+def test_hu23_review_starts_once_and_never_undoes_a_decision(app, conn, clock, setting):
+    application_id = _submit(app, setting).get_json()["id"]
+    client = sign_in(app.test_client(), setting["director"]["id"])
+    path = f"/api/v1/applications/{application_id}/review"
+
+    first = client.post(path)
+    clock.set(clock.now() + timedelta(hours=5))
+    again = client.post(path)
+    assert (first.status_code, again.status_code) == (200, 200)
+    assert first.get_json() == again.get_json()
+    assert first.get_json()["status"] == "in_review"
+
+    client.post(f"/api/v1/applications/{application_id}/decision", json={"decision": "rejected"})
+    decided = client.post(path)
+    assert (decided.status_code, decided.get_json()["status"]) == (200, "rejected")
+    started = conn.execute(
+        "SELECT count(*) AS n FROM audit_event WHERE action = 'application_in_review' AND entity_id = %s", (application_id,)
+    ).fetchone()["n"]
+    assert started == 1
+
+
+def test_hu23_reading_the_detail_does_not_change_what_the_student_sees(app, setting):
+    application_id = _submit(app, setting).get_json()["id"]
+
+    sign_in(app.test_client(), setting["director"]["id"]).get(f"/api/v1/applications/{application_id}")
+
+    assert _mine(app, setting)[0]["status"] == "submitted"
+
+
+def test_hu23_only_the_seedbeds_director_starts_the_review(app, conn, setting):
+    application_id = _submit(app, setting).get_json()["id"]
+    path = f"/api/v1/applications/{application_id}/review"
+
+    for user in (make_director(conn), setting["student"]):
+        assert sign_in(app.test_client(), user["id"]).post(path).status_code == 403
+    assert app.test_client().post(path).status_code == 401
+    assert _mine(app, setting)[0]["status"] == "submitted"
+
+
+# TH-04 -----------------------------------------------------------------------------------------
+
+
+def _reads(conn):
+    return conn.execute(
+        "SELECT actor_id, action, entity, entity_id, detail, occurred_at FROM audit_event "
+        "WHERE action LIKE 'application.%' ORDER BY id"
+    ).fetchall()
+
+
+def test_th04_opening_an_application_records_who_when_and_which(app, conn, clock, setting):
+    application_id = _submit(app, setting).get_json()["id"]
+
+    sign_in(app.test_client(), setting["director"]["id"]).get(f"/api/v1/applications/{application_id}")
+
+    (event,) = _reads(conn)
+    assert (event["actor_id"], event["action"], event["occurred_at"]) == (
+        setting["director"]["id"],
+        "application.viewed",
+        clock.now(),
+    )
+    assert (event["entity"], str(event["entity_id"]), event["detail"]) == ("application", application_id, {})
+
+
+def test_th04_listing_the_inbox_records_which_applications(app, conn, setting):
+    application_id = _submit(app, setting).get_json()["id"]
+    seedbed_id = setting["director"]["seedbed_id"]
+
+    sign_in(app.test_client(), setting["director"]["id"]).get(f"/api/v1/seedbeds/{seedbed_id}/applications")
+
+    (event,) = _reads(conn)
+    assert (event["action"], event["entity"], event["entity_id"]) == ("application.listed", "seedbed", seedbed_id)
+    assert event["detail"] == {"application_ids": [application_id]}
+
+
+def test_th04_the_record_has_ids_only(app, conn, setting):
+    application_id = _submit(app, setting).get_json()["id"]
+    client = sign_in(app.test_client(), setting["director"]["id"])
+    client.get(f"/api/v1/applications/{application_id}")
+    client.get(f"/api/v1/seedbeds/{setting['director']['seedbed_id']}/applications")
+
+    text = str([event["detail"] for event in _reads(conn)])
+    for personal in ("Valentina", "Rojas", "@", "Ingeniería"):
+        assert personal not in text
+
+
+def test_th04_without_the_record_there_is_no_access(app, conn, setting, monkeypatch):
+    application_id = _submit(app, setting).get_json()["id"]
+    client = sign_in(app.test_client(), setting["director"]["id"])
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("audit_event is not writable")
+
+    monkeypatch.setattr(audit, "record", fail)
+
+    for path in (
+        f"/api/v1/applications/{application_id}",
+        f"/api/v1/seedbeds/{setting['director']['seedbed_id']}/applications",
+    ):
+        response = client.get(path)
+        assert response.status_code == 500
+        assert "Valentina" not in response.get_data(as_text=True)
+
+
+def test_th04_rejected_attempts_return_nothing_and_are_not_reads(app, conn, setting):
+    application_id = _submit(app, setting).get_json()["id"]
+
+    sign_in(app.test_client(), make_director(conn)["id"]).get(f"/api/v1/applications/{application_id}")
+
+    assert _reads(conn) == []
+
+
+def test_th04_starting_the_review_is_not_a_way_around_the_record(app, setting):
+    application_id = _submit(app, setting).get_json()["id"]
+
+    body = sign_in(app.test_client(), setting["director"]["id"]).post(f"/api/v1/applications/{application_id}/review")
+
+    assert set(body.get_json()) == {"id", "status", "status_changed_at"}
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE audit_event SET actor_id = NULL",
+        "DELETE FROM audit_event",
+        "TRUNCATE audit_event",
+    ],
+)
+def test_th04_nobody_can_change_or_erase_the_record(app, conn, setting, statement):
+    application_id = _submit(app, setting).get_json()["id"]
+    sign_in(app.test_client(), setting["director"]["id"]).get(f"/api/v1/applications/{application_id}")
+
+    with pytest.raises(RestrictViolation), conn.transaction():
+        conn.execute(statement)
+    assert len(_reads(conn)) == 1

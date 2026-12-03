@@ -39,17 +39,17 @@ servers:
 tags:
   - name: Salud
   - name: Acceso
-    description: Inicio de sesión, rol y mayoría de edad (HU-08, HU-09, HU-15)
+    description: Inicio de sesión, rol y mayoría de edad (HU-08, HU-09, HU-10, HU-15)
   - name: Catálogo
-    description: Fichas de los semilleros (HU-01, HU-02, HU-04, HU-12, HU-29, HU-30)
+    description: Fichas de los semilleros (HU-01, HU-02, HU-03, HU-04, HU-12, HU-29, HU-30)
   - name: Convocatorias
     description: Abrir, cambiar y cerrar convocatorias (HU-32)
   - name: Postulaciones
-    description: Enviar, revisar y decidir postulaciones (HU-17, HU-18, HU-19, HU-21)
+    description: Enviar, revisar y decidir postulaciones (HU-17, HU-18, HU-19, HU-21, HU-23, TH-04)
   - name: Privacidad
     description: Autorizaciones y derechos del titular (TH-02, HU-16, HU-33 a HU-36)
   - name: Indicadores
-    description: Tablero de la Vicedecanatura (HU-24, HU-25, HU-26)
+    description: Tablero de la Vicedecanatura (HU-24, HU-25, HU-26, HU-27)
   - name: Carga de fichas
     description: Carga inicial desde CSV (TH-01)
 security:
@@ -114,10 +114,12 @@ paths:
   /auth/callback:
     get:
       tags: [Acceso]
-      summary: Regreso desde Google (HU-08, HU-09)
+      summary: Regreso desde Google (HU-08, HU-09, HU-10)
       description: |
-        Google redirige aquí después del ingreso. Crea la sesión y redirige a `next`. Si la cuenta no es
-        institucional, redirige a `/ingresar?error=domain`; si Google falla, a `/ingresar?error=login_failed`.
+        Google redirige aquí después del ingreso. Crea la sesión y redirige a `next`. Si el ingreso falla,
+        vuelve a `next` con `login_error`: `domain_not_allowed` (la cuenta no es @unal.edu.co verificada),
+        `access_denied` (la persona canceló en Google) o `login_failed` (cualquier otro fallo). Desde el tercer
+        fallo seguido agrega `login_help=1`. El correo nunca va en la URL.
         Es la URL de retorno que se registra en Google: `https://<dominio-frontend>/api/v1/auth/callback`.
       operationId: loginCallback
       security: []
@@ -181,7 +183,7 @@ paths:
                 $ref: "#/components/schemas/Error"
               example:
                 code: domain_not_allowed
-                message: Ingresa con tu correo institucional @unal.edu.co.
+                message: Solo puedes entrar con tu correo @unal.edu.co
                 field: null
         "404":
           $ref: "#/components/responses/NotFound"
@@ -260,10 +262,11 @@ paths:
   /seedbeds:
     get:
       tags: [Catálogo]
-      summary: Catálogo y búsqueda (HU-01, HU-02)
+      summary: Catálogo y búsqueda (HU-01, HU-02, HU-03)
       description: |
         Público. 20 fichas por página, en orden alfabético, cada una con su convocatoria. `q` busca en el
-        nombre, la presentación y las líneas de investigación, sin distinguir mayúsculas ni tildes.
+        nombre, la presentación y las líneas de investigación, sin distinguir mayúsculas ni tildes. `area`
+        filtra por área temática y se combina con `q`. Sin coincidencias, `total` es 0.
       operationId: listSeedbeds
       security: []
       parameters:
@@ -274,6 +277,11 @@ paths:
             type: string
             maxLength: 100
             examples: [robotica]
+        - name: area
+          in: query
+          description: Área temática de la lista cerrada.
+          schema:
+            $ref: "#/components/schemas/Area"
         - name: page
           in: query
           schema:
@@ -290,6 +298,21 @@ paths:
                 $ref: "#/components/schemas/SeedbedPage"
         "422":
           $ref: "#/components/responses/Invalid"
+
+  /areas:
+    get:
+      tags: [Catálogo]
+      summary: Áreas temáticas con semilleros (HU-03)
+      description: Pública. Las áreas de la lista cerrada que tienen al menos un semillero.
+      operationId: listAreas
+      security: []
+      responses:
+        "200":
+          description: Las áreas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AreaList"
 
   /seedbeds/{seedbed_id}:
     parameters:
@@ -443,7 +466,7 @@ paths:
       description: |
         Solo el director dueño, en orden de llegada. Trae únicamente los datos del formulario; `form` es `null`
         si la postulación fue retirada o el estudiante eliminó su perfil. Nada se acepta, rechaza ni ordena
-        automáticamente.
+        automáticamente. Cada consulta queda registrada con quién, cuándo y cuáles (TH-04).
       operationId: listSeedbedApplications
       responses:
         "200":
@@ -584,8 +607,10 @@ paths:
   /me/applications:
     get:
       tags: [Postulaciones]
-      summary: Mis postulaciones y su resultado (HU-21)
-      description: Solo estudiantes. Muestra el mismo resultado que se envió por correo.
+      summary: Mis postulaciones, su estado y su resultado (HU-21, HU-23)
+      description: |
+        Solo estudiantes. Muestra el mismo resultado que se envió por correo, con la fecha del último cambio
+        de estado.
       operationId: listMyApplications
       responses:
         "200":
@@ -605,7 +630,9 @@ paths:
     get:
       tags: [Postulaciones]
       summary: Detalle de una postulación (HU-19)
-      description: Solo el director del semillero de la postulación. Únicamente los datos del formulario.
+      description: |
+        Solo el director del semillero de la postulación. Únicamente los datos del formulario. Cada consulta
+        queda registrada con quién, cuándo y cuál (TH-04); sin registro no hay respuesta.
       operationId: getApplication
       responses:
         "200":
@@ -614,6 +641,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DirectorApplication"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /applications/{application_id}/review:
+    parameters:
+      - $ref: "#/components/parameters/ApplicationId"
+    post:
+      tags: [Postulaciones]
+      summary: Pasar a revisión (HU-23)
+      description: |
+        Solo el director del semillero, al abrir el detalle. Pasa la postulación de `submitted` a `in_review`;
+        si ya estaba en revisión, decidida o retirada, no cambia nada. No devuelve los datos del formulario.
+      operationId: startReview
+      responses:
+        "200":
+          description: El estado de la postulación.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationState"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -811,12 +862,12 @@ paths:
   /metrics:
     get:
       tags: [Indicadores]
-      summary: Indicadores del MVP (HU-24, HU-25, HU-26)
+      summary: Indicadores (HU-24, HU-25, HU-26, HU-27)
       description: Solo la Vicedecanatura. Cifras agregadas; ninguna respuesta trae nombres ni correos.
       operationId: getMetrics
       responses:
         "200":
-          description: Los tres indicadores.
+          description: Los cuatro indicadores.
           content:
             application/json:
               schema:
@@ -1089,6 +1140,26 @@ components:
         - Electrónica
         - Materiales
         - Estructuras y construcción
+
+    AreaList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Area"
+
+    ApplicationState:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        status_changed_at:
+          type: string
+          format: date-time
 
     ApplicationStatus:
       type: string
@@ -1415,6 +1486,10 @@ components:
         decided_at:
           type: [string, "null"]
           format: date-time
+        status_changed_at:
+          type: string
+          format: date-time
+          description: Fecha del último cambio de estado (HU-23).
         availability:
           type: [string, "null"]
         motivation:
@@ -1462,6 +1537,10 @@ components:
         decided_at:
           type: [string, "null"]
           format: date-time
+        status_changed_at:
+          type: string
+          format: date-time
+          description: Fecha del último cambio de estado (HU-23).
         call_id:
           type: string
           format: uuid
@@ -1630,6 +1709,35 @@ components:
             alert:
               type: boolean
               description: "`true` si hay postulaciones sin autorización: el indicador sale en rojo."
+        response_time:
+          type: object
+          description: |
+            HU-27. Postulaciones respondidas (aceptadas o rechazadas) en 48 horas o menos, por mes de envío en
+            hora de Bogotá. No cuentan las que aún no cumplen 48 horas ni las retiradas antes de cumplirlas.
+          properties:
+            goal_pct:
+              type: number
+              description: La meta es el 90 %.
+            months:
+              type: array
+              description: Los últimos 6 meses, del más antiguo al actual.
+              items:
+                type: object
+                properties:
+                  month:
+                    type: string
+                    pattern: '^\d{4}-\d{2}$'
+                    examples: ["2026-12"]
+                  measured:
+                    type: integer
+                  on_time_pct:
+                    type: [number, "null"]
+                    description: "`null` si el mes no tiene postulaciones medidas: se muestra «Sin datos»."
+                  late_pct:
+                    type: [number, "null"]
+                  kri1_alert:
+                    type: boolean
+                    description: "`true` si más del 15 % superó las 48 horas (KRI 1)."
 
     ImportResult:
       type: object

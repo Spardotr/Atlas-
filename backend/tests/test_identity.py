@@ -1,4 +1,4 @@
-"""Phase 2: sign-in and roles (HU-08, HU-09) and the adult declaration (HU-15)."""
+"""Phases 2 and 10: sign-in and roles (HU-08, HU-09, HU-10) and the adult declaration (HU-15)."""
 
 from dataclasses import replace
 from datetime import datetime
@@ -92,7 +92,7 @@ def test_hu08_next_only_accepts_internal_relative_paths(client, provider, next_p
 def test_hu08_server_rejects_accounts_outside_the_institution(client, provider, conn, identity):
     response = _sign_in_with(client, provider, identity)
 
-    assert response.location == "/ingresar?error=domain"
+    assert response.location == "/?login_error=domain_not_allowed"
     assert client.get("/api/v1/me").status_code == 401
     assert conn.execute("SELECT count(*) AS n FROM app_user").fetchone()["n"] == 0
 
@@ -102,7 +102,7 @@ def test_hu08_provider_failures_do_not_sign_in(client, provider):
 
     response = client.get("/api/v1/auth/callback")
 
-    assert response.location == "/ingresar?error=login_failed"
+    assert response.location == "/?login_error=login_failed"
     assert client.get("/api/v1/me").status_code == 401
 
 
@@ -179,6 +179,65 @@ def test_hu09_vice_dean_emails_get_the_vice_dean_role(client, provider):
     _sign_in_with(client, provider, institutional(email="vicedecanatura@unal.edu.co"))
 
     assert client.get("/api/v1/me").get_json()["role"] == "vice_dean"
+
+
+# HU-10 -----------------------------------------------------------------------------------------
+
+EXTERNAL = VerifiedIdentity("ana.perez@gmail.com", "Ana", True, None)
+
+
+def test_hu10_a_failed_sign_in_returns_to_the_page_it_came_from(client, provider):
+    response = _sign_in_with(client, provider, EXTERNAL, next_path="/semilleros/abc?tab=lineas#requisitos")
+
+    assert response.location == "/semilleros/abc?tab=lineas&login_error=domain_not_allowed#requisitos"
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [("access_denied", "access_denied"), ("mismatching_state", "login_failed"), ("missing_id_token", "login_failed")],
+)
+def test_hu10_the_reason_distinguishes_cancelling_from_failing(client, provider, error, code):
+    provider.error = IdentityProviderError(error)
+
+    assert client.get("/api/v1/auth/callback").location == f"/?login_error={code}"
+
+
+def test_hu10_help_appears_from_the_third_consecutive_failure(client, provider):
+    locations = [_sign_in_with(client, provider, EXTERNAL).location for _ in range(4)]
+
+    assert ["login_help=1" in location for location in locations] == [False, False, True, True]
+
+
+def test_hu10_signing_in_resets_the_count(client, provider):
+    for _ in range(2):
+        _sign_in_with(client, provider, EXTERNAL)
+    _sign_in_with(client, provider, institutional())
+    client.post("/api/v1/auth/logout")
+
+    assert "login_help" not in _sign_in_with(client, provider, EXTERNAL).location
+
+
+def test_hu10_retrying_does_not_pile_up_parameters(client, provider):
+    response = _sign_in_with(client, provider, EXTERNAL, next_path="/?q=robots&login_error=login_failed&login_help=1")
+
+    assert response.location == "/?q=robots&login_error=domain_not_allowed"
+
+
+def test_hu10_the_email_never_travels_in_the_url_or_the_logs(client, provider, caplog):
+    caplog.set_level("DEBUG")
+
+    location = _sign_in_with(client, provider, EXTERNAL).location
+
+    for text in (location, caplog.text):
+        assert "ana.perez" not in text and "gmail" not in text
+
+
+def test_hu10_the_server_says_which_email_is_needed(config, db, clock):
+    client = create_app(replace(config, dev_login_enabled=True), database=db, clock=clock).test_client()
+
+    response = client.post("/api/v1/auth/dev-login", json={"email": "ana@gmail.com"})
+
+    assert response.get_json()["message"] == "Solo puedes entrar con tu correo @unal.edu.co"
 
 
 # Development sign-in ---------------------------------------------------------------------------

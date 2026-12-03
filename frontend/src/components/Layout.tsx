@@ -5,6 +5,7 @@ import Footer from './Footer'
 import { Toasts } from './UI'
 import DemoPanel from './DemoPanel'
 import A11yPanel from './A11yPanel'
+import AvisoIngreso from './AvisoIngreso'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -28,6 +29,7 @@ export default function Layout() {
       <Toasts />
       <A11yPanel />
       <DemoPanel />
+      <AvisoIngreso />
       <ScrollToTop />
     </div>
   )

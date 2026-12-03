@@ -18,8 +18,11 @@ import DirectorPostulacionDetalle from './pages/DirectorPostulacionDetalle'
 const Tablero = lazy(() => import('./pages/Tablero'))
 import ComoFunciona from './pages/ComoFunciona'
 import Evaluacion from './pages/Evaluacion'
+import Ayuda from './pages/Ayuda'
+import { useStore } from './store'
 
 export default function AppRoutes() {
+  const { modo } = useStore()
   return (
     <Routes>
       <Route element={<Layout />}>
@@ -28,6 +31,7 @@ export default function AppRoutes() {
         <Route path="/ingresar" element={<Ingresar />} />
         <Route path="/como-funciona" element={<ComoFunciona />} />
         <Route path="/evaluacion" element={<Evaluacion />} />
+        {modo === 'api' && <Route path="/ayuda" element={<Ayuda />} />}
 
         <Route path="/postular/:id" element={<RequireRole roles={['estudiante']}><Postular /></RequireRole>} />
         <Route path="/postulacion/:numero" element={<RequireRole roles={['estudiante']}><Confirmacion /></RequireRole>} />

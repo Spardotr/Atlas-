@@ -14,12 +14,12 @@ x-backend-env: &backend-env
   # The app at :8080 (frontend service). Links in emails point here.
   PUBLIC_BASE_URL: http://localhost:8080
   DEV_LOGIN_ENABLED: "true"
+  DEV_LOGIN_EMAILS: "*"
   API_DOCS_ENABLED: "true"
   PROFILE_PICTURE_ENABLED: "true"
   VICE_DEAN_EMAILS: vicedecanatura.demo@unal.edu.co
-  SMTP_HOST: mailpit
-  SMTP_PORT: "1025"
-  SMTP_FROM: Atlas <no-reply@atlas.localhost>
+  # Only the worker has the provider's API key (see .env.example).
+  RESEND_API_KEY: ""
 
 x-backend: &backend
   build:
@@ -75,6 +75,13 @@ services:
     environment:
       <<: *backend-env
       WORKER_POLL_SECONDS: "2"
+      # Mailpit by default. To try Resend by hand, set EMAIL_BACKEND=resend, RESEND_API_KEY, EMAIL_FROM
+      # and EMAIL_ALLOWED_RECIPIENTS in .env: only the listed addresses receive anything.
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-smtp}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: Atlas <no-reply@atlas.localhost>
 
   # Runs once per `up` and exits: loads the demo data only if the database has no seedbeds.
   seed:

@@ -4,7 +4,7 @@ import pytest
 from flask import session
 
 from app import create_app
-from app.config import Config, ConfigError
+from app.config import DEMO_ACCOUNTS, Config, ConfigError
 
 
 def test_config_requires_database_url():
@@ -39,7 +39,15 @@ def test_config_session_cookie_is_secure_by_default():
 
 @pytest.mark.parametrize(
     ("name", "value"),
-    [("SESSION_COOKIE_SECURE", "quizás"), ("SMTP_PORT", "smtp"), ("DB_POOL_TIMEOUT", "rápido")],
+    [
+        ("SESSION_COOKIE_SECURE", "quizás"),
+        ("SMTP_PORT", "smtp"),
+        ("DB_POOL_TIMEOUT", "rápido"),
+        ("EMAIL_BACKEND", "paloma"),
+        ("EMAIL_RECIPIENT_MODE", "everyone"),
+        ("APPLICATION_REMINDER_DAYS", "0"),
+        ("APPLICATION_REMINDER_DAYS", "pronto"),
+    ],
 )
 def test_config_rejects_invalid_values(name, value):
     with pytest.raises(ConfigError, match=name):
@@ -64,3 +72,41 @@ def test_session_cookie_is_httponly_secure_and_samesite_lax(config, db):
     assert "HttpOnly" in cookie
     assert "Secure" in cookie
     assert "SameSite=Lax" in cookie
+
+
+def test_email_goes_to_nobody_unless_configured():
+    config = Config.from_env({"DATABASE_URL": "postgresql://x"})
+
+    assert config.email_recipient_mode == "allowlist"
+    assert config.email_allowed_recipients == frozenset()
+
+
+def test_config_never_prints_secrets():
+    config = Config.from_env(
+        {
+            "DATABASE_URL": "postgresql://x",
+            "SECRET_KEY": "s3cr3t-session",
+            "RESEND_API_KEY": "s3cr3t-resend",
+            "SMTP_PASSWORD": "s3cr3t-smtp",
+            "GOOGLE_CLIENT_SECRET": "s3cr3t-google",
+        }
+    )
+
+    assert config.resend_api_key == "s3cr3t-resend"
+    assert "s3cr3t" not in repr(config)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(None, DEMO_ACCOUNTS), ("", DEMO_ACCOUNTS), ("*", {"*"}), (" Ana@unal.edu.co ,", {"ana@unal.edu.co"})],
+)
+def test_dev_login_is_for_the_demo_accounts_unless_configured(value, expected):
+    env = {"DATABASE_URL": "postgresql://x"} | ({} if value is None else {"DEV_LOGIN_EMAILS": value})
+
+    assert Config.from_env(env).dev_login_emails == expected
+
+
+def test_the_demo_accounts_are_the_ones_the_seeds_describe():
+    from seeds import demo
+
+    assert all(account in demo.__doc__ for account in DEMO_ACCOUNTS)

@@ -1,0 +1,24 @@
+meta {
+  name: Abrir la convocatoria (HU-32, HU-14)
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/seedbeds/{{otherSeedbedId}}/calls
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "closes_on": "{{otherClosesOn}}",
+    "seats": 4
+  }
+}
+
+tests {
+  test("responde 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+}

@@ -1,0 +1,59 @@
+meta {
+  name: Correo al abrir la convocatoria (HU-14)
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{mailpitUrl}}/api/v1/message/{{mailId}}
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  // The worker sends the outbox every few seconds: wait up to 15 s for this email in Mailpit.
+  // Environments without Mailpit (no mailpitUrl) skip this check.
+  const mailpit = bru.getEnvVar("mailpitUrl");
+  if (!mailpit) {
+    bru.runner.skipRequest();
+  } else {
+    const recipient = bru.getVar("studentEmail");
+    const wanted = "/semilleros/" + bru.getVar("otherSeedbedId");
+    let found = "no-encontrado";
+    for (let attempt = 0; attempt < 15 && found === "no-encontrado"; attempt++) {
+      const query = encodeURIComponent("to:" + recipient);
+      const search = await bru.sendRequest({ method: "GET", url: `${mailpit}/api/v1/search?limit=10&query=${query}` });
+      for (const message of search.data.messages || []) {
+        const detail = await bru.sendRequest({ method: "GET", url: `${mailpit}/api/v1/message/${message.ID}` });
+        if ((detail.data.Text || "").includes(wanted)) {
+          found = message.ID;
+          break;
+        }
+      }
+      if (found === "no-encontrado") {
+        await bru.sleep(1000);
+      }
+    }
+    bru.setVar("mailId", found);
+  }
+}
+
+tests {
+  test("el estudiante recibe el correo con cierre, cupos, enlace y cómo revocar", function () {
+    expect(res.getStatus(), "no llegó a Mailpit en 15 s: ¿está corriendo el worker?").to.equal(200);
+    const app = bru.getEnvVar("baseUrl").replace(/\/api\/v1$/, "");
+    const text = res.getBody().Text;
+    expect(res.getBody().Subject).to.equal(bru.getVar("otherSeedbedName") + " abrió convocatoria");
+    expect(text).to.include(bru.getVar("otherClosesOn").split("-").reverse().join("/"));
+    expect(text).to.include("4 cupos");
+    expect(text).to.include(app + "/semilleros/" + bru.getVar("otherSeedbedId"));
+    expect(text).to.include(app + "/mi-cuenta?tab=autorizaciones");
+  });
+  test("trae también la versión HTML", function () {
+    expect(res.getBody().HTML).to.include("abrió convocatoria");
+  });
+}
+
+docs {
+  Busca en Mailpit el correo que el worker envió al estudiante que pidió el aviso.
+}

@@ -1,7 +1,9 @@
 import { createContext, useContext } from 'react'
 import type {
   AccesoBitacora,
+  Area,
   Autorizacion,
+  AvisoConvocatoria,
   CorreoSimulado,
   FinalidadAut,
   Metricas,
@@ -39,8 +41,12 @@ export interface Store {
   sesion: Sesion | null
   perfil: Perfil | null
   semilleros: Semillero[]
+  /** Áreas con al menos un semillero (HU-03). Con null, como en el prototipo, se muestran todas. */
+  areasConSemilleros: readonly Area[] | null
   postulaciones: Postulacion[]
   autorizaciones: Autorizacion[]
+  /** Avisos de convocatoria activos (HU-13). El prototipo no los tiene. */
+  avisos: AvisoConvocatoria[]
   metricas: Metricas | null
   correos: CorreoSimulado[]
   bitacora: AccesoBitacora[]
@@ -56,6 +62,8 @@ export interface Store {
   autorizar: (finalidad: FinalidadAut) => Promise<Autorizacion | null>
   autorizacionVigente: (finalidad: FinalidadAut) => Autorizacion | undefined
   revocar: (autId: string) => void
+  pedirAviso: (semilleroId: string) => Promise<boolean>
+  cancelarAviso: (semilleroId: string) => Promise<void>
   enviarPostulacion: (semilleroId: string, datos: DatosPostulacion) => Promise<Postulacion | null>
   abrirPostulacion: (id: string) => void
   decidir: (id: string, estado: 'Aceptada' | 'Rechazada') => void

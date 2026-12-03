@@ -1,0 +1,18 @@
+meta {
+  name: Sin autorización de avisos no se guarda nada (HU-13)
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/me/call-alerts/{{otherSeedbedId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 409", function () {
+    expect(res.getStatus()).to.equal(409);
+    expect(res.getBody().code).to.equal("notices_consent_required");
+  });
+}

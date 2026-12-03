@@ -18,8 +18,9 @@ from app.shared.db import Database
 from app.shared.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from app.shared.validation import reject_unknown
 
-if TYPE_CHECKING:  # applications depends on ConsentService; import for annotations only
+if TYPE_CHECKING:  # both depend on ConsentService; import for annotations only
     from app.modules.applications.service import ApplicationService
+    from app.modules.calls.service import CallService
 
 NOTICE_VERSION = "v1.0"
 APPLICATION = "application"
@@ -81,6 +82,11 @@ class ConsentService:
         """HU-36: notice emails go only to users with a valid 'notices' consent."""
         return self.valid_consent(user_id, NOTICES) is not None
 
+    def accepts_notices_at(self, email: str) -> bool:
+        """The same, from the address of an email about to be sent (the worker asks)."""
+        user_id = self._identity.user_id_at(email)
+        return user_id is not None and self.accepts_notices(user_id)
+
     def history(self, user_id: UUID) -> list[dict[str, Any]]:
         """TH-02: every authorization and revocation with date, time, notice version and purpose."""
         with self._db.connection() as conn:
@@ -112,6 +118,7 @@ class DataRightsService:
         *,
         identity: IdentityService,
         consents: ConsentService,
+        calls: CallService,
         applications: ApplicationService,
         notifications: NotificationService,
     ) -> None:
@@ -119,16 +126,18 @@ class DataRightsService:
         self._clock = clock
         self._identity = identity
         self._consents = consents
+        self._calls = calls
         self._applications = applications
         self._notifications = notifications
 
     def my_data(self, actor: Actor) -> dict[str, Any]:
-        """HU-33: personal data, applications and every authorization."""
+        """HU-33: personal data, applications, active alerts and every authorization."""
         require_role(actor, STUDENT, message="Esta sección es para estudiantes.")
         return {
             "profile": self._identity.profile(actor.id),
             "consents": self._consents.history(actor.id),
             "applications": self._applications.list_for_student(actor),
+            "call_alerts": self._calls.alerts_of(actor),
         }
 
     def correct(self, actor: Actor, payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -139,13 +148,16 @@ class DataRightsService:
         return self.my_data(actor)
 
     def revoke(self, actor: Actor, consent_id: UUID) -> dict[str, Any]:
-        """HU-36: revoking 'application' withdraws open applications; revoking 'notices' stops notices."""
+        """HU-36: revoking 'application' withdraws open applications; revoking 'notices' stops notices
+        and cancels the alerts."""
         require_role(actor, STUDENT, message="Esta sección es para estudiantes.")
         with self._db.transaction() as conn:
             consent = self._consents.revoke(actor, consent_id)
             withdrawn = 0
             if consent["purpose"] == APPLICATION:
                 withdrawn = self._applications.withdraw_open_for_student(actor.id)
+            else:
+                self._calls.cancel_alerts_of(actor.id)
             audit.record(
                 conn,
                 actor_id=actor.id,
@@ -163,6 +175,7 @@ class DataRightsService:
         with self._db.transaction() as conn:
             withdrawn = self._applications.withdraw_open_for_student(actor.id)
             self._applications.erase_answers_of_student(actor.id)
+            self._calls.delete_alerts_of(actor.id)
             self._consents.revoke_all(actor.id)
             self._notifications.forget_recipient(actor.email)
             self._identity.anonymize(actor.id)

@@ -1,6 +1,6 @@
 """Dependency wiring: every service is built once, in dependency order, and shared by the routes.
 
-Dependencies only point one way: catalog ← identity, calls ← applications ← data rights.
+Dependencies only point one way: catalog ← identity ← consents ← calls ← applications ← data rights.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ class Container:
 
 
 def build_container(config: Config, db: Database, clock: Clock) -> Container:
-    notifications = NotificationService(db, TEMPLATES)
+    notifications = NotificationService(db, clock, TEMPLATES)
     catalog = CatalogService(db, clock)
     identity = IdentityService(
         db,
@@ -51,8 +51,16 @@ def build_container(config: Config, db: Database, clock: Clock) -> Container:
         allowed_domain=config.allowed_email_domain,
         vice_dean_emails=config.vice_dean_emails,
     )
-    calls = CallService(db, clock, catalog)
     consents = ConsentService(db, clock, identity)
+    calls = CallService(
+        db,
+        clock,
+        catalog=catalog,
+        identity=identity,
+        consents=consents,
+        notifications=notifications,
+        public_base_url=config.public_base_url,
+    )
     applications = ApplicationService(
         db,
         clock,
@@ -62,12 +70,14 @@ def build_container(config: Config, db: Database, clock: Clock) -> Container:
         consents=consents,
         notifications=notifications,
         public_base_url=config.public_base_url,
+        reminder_days=config.application_reminder_days,
     )
     rights = DataRightsService(
         db,
         clock,
         identity=identity,
         consents=consents,
+        calls=calls,
         applications=applications,
         notifications=notifications,
     )

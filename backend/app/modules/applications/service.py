@@ -1,8 +1,9 @@
-"""Application rules (HU-17, HU-18, HU-19, HU-21)."""
+"""Application rules (HU-17, HU-18, HU-19, HU-21, HU-23) and the record of who read them (TH-04)."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -29,6 +30,7 @@ DECISIONS = ("accepted", "rejected")
 ACTIVE_APPLICATION_INDEX = "application_one_active_per_call"  # migration 002
 
 SUBMITTED_MESSAGE = "Postulación enviada"
+REMINDER_TEMPLATE = "application_pending"
 CONSENT_REQUIRED = "Acepta la autorización de tratamiento de datos antes de postularte."
 
 
@@ -44,6 +46,7 @@ class ApplicationService:
         consents: ConsentService,
         notifications: NotificationService,
         public_base_url: str,
+        reminder_days: int,
     ) -> None:
         self._db = db
         self._clock = clock
@@ -53,6 +56,7 @@ class ApplicationService:
         self._consents = consents
         self._notifications = notifications
         self._base_url = public_base_url.rstrip("/")
+        self._reminder_after = timedelta(days=reminder_days)
 
     # Students ----------------------------------------------------------------------------------
 
@@ -123,6 +127,7 @@ class ApplicationService:
                 "status": row["status"],
                 "submitted_at": row["submitted_at"],
                 "decided_at": row["decided_at"],
+                "status_changed_at": row["status_changed_at"],
                 "availability": row["availability"],
                 "motivation": row["motivation"],
                 "term": calls[row["call_id"]]["term"],
@@ -137,23 +142,55 @@ class ApplicationService:
     # Directors ---------------------------------------------------------------------------------
 
     def list_for_seedbed(self, actor: Actor, seedbed_id: UUID) -> list[dict[str, Any]]:
-        """HU-19: the director's inbox, in order of arrival."""
+        """HU-19: the director's inbox, in order of arrival. TH-04: who listed which, in the same transaction."""
         self._catalog.require_owner(actor, seedbed_id)
-        calls = {call["id"]: call for call in self._calls.for_seedbed(seedbed_id)}
-        with self._db.connection() as conn:
+        with self._db.transaction() as conn:
+            calls = {call["id"]: call for call in self._calls.for_seedbed(seedbed_id)}
             rows = repository.for_calls(conn, calls)
-        profiles = self._identity.profiles(row["student_id"] for row in rows)
+            profiles = self._identity.profiles(row["student_id"] for row in rows)
+            audit.record(
+                conn,
+                actor_id=actor.id,
+                action="application.listed",
+                entity="seedbed",
+                entity_id=seedbed_id,
+                occurred_at=self._clock.now(),
+                detail={"application_ids": [str(row["id"]) for row in rows]},
+            )
         return [self._director_view(row, profiles.get(row["student_id"]), calls[row["call_id"]]) for row in rows]
 
     def get_for_director(self, actor: Actor, application_id: UUID) -> dict[str, Any]:
-        with self._db.connection() as conn:
+        """HU-19. TH-04: without its record there is no access, so both share the transaction."""
+        with self._db.transaction() as conn:
+            row, call = self._owned(conn, actor, application_id)
+            view = self._view_for_director(row, call)
+            audit.record(
+                conn,
+                actor_id=actor.id,
+                action="application.viewed",
+                entity="application",
+                entity_id=application_id,
+                occurred_at=self._clock.now(),
+            )
+        return view
+
+    def start_review(self, actor: Actor, application_id: UUID) -> dict[str, Any]:
+        """HU-23: opening the detail moves a submitted application to review. It returns no form
+        data: the only ways to read it are the ones TH-04 records."""
+        now = self._clock.now()
+        with self._db.transaction() as conn:
+            self._owned(conn, actor, application_id, lock=True)
+            if repository.start_review(conn, application_id, at=now):
+                audit.record(
+                    conn,
+                    actor_id=actor.id,
+                    action="application_in_review",
+                    entity="application",
+                    entity_id=application_id,
+                    occurred_at=now,
+                )
             row = repository.get(conn, application_id)
-        if row is None:
-            raise NotFound("No encontramos esta postulación.")
-        call = self._calls.get(row["call_id"])
-        self._catalog.require_owner(actor, call["seedbed_id"])
-        profile = self._identity.profiles([row["student_id"]]).get(row["student_id"])
-        return self._director_view(row, profile, call)
+        return {"id": row["id"], "status": row["status"], "status_changed_at": row["status_changed_at"]}
 
     def decide(self, actor: Actor, application_id: UUID, payload: Mapping[str, Any]) -> dict[str, Any]:
         """HU-19, HU-21: only the director decides; the decision is audited and emailed to the student."""
@@ -175,6 +212,7 @@ class ApplicationService:
                 if accepted >= call["seats"]:
                     raise Conflict("No hay cupos disponibles: aumenta los cupos antes de aceptar.", code="no_seats")
             repository.decide(conn, application_id, status=decision, decided_by=actor.id, at=now)
+            self._cancel_reminder(application_id)
             audit.record(
                 conn,
                 actor_id=actor.id,
@@ -197,7 +235,8 @@ class ApplicationService:
                         "link": f"{self._base_url}/mi-cuenta?tab=postulaciones",
                     },
                 )
-        return self.get_for_director(actor, application_id)
+            # application_decided already records this access (TH-04).
+            return self._view_for_director(repository.get(conn, application_id), call)
 
     # Used by other modules ---------------------------------------------------------------------
 
@@ -207,11 +246,63 @@ class ApplicationService:
 
     def withdraw_open_for_student(self, student_id: UUID) -> int:
         with self._db.transaction() as conn:
-            return repository.withdraw_open_for_student(conn, student_id)
+            withdrawn = repository.withdraw_open_for_student(conn, student_id, at=self._clock.now())
+            for application_id in withdrawn:
+                self._cancel_reminder(application_id)
+        return len(withdrawn)
+
+    def enqueue_pending_reminders(self, now: datetime) -> int:
+        """HU-22: tell the student that an application is still under review. One reminder per
+        application, queued and marked in the same transaction. The worker calls it every hour."""
+        count = 0
+        while self._enqueue_reminder(now):
+            count += 1
+        return count
+
+    def _enqueue_reminder(self, now: datetime) -> bool:
+        with self._db.transaction() as conn:
+            row = repository.claim_reminder(conn, submitted_before=now - self._reminder_after, at=now)
+            if row is None:
+                return False
+            recipient = self._identity.contact_email(row["student_id"])
+            if recipient is not None:
+                call = self._calls.get(row["call_id"])
+                self._notifications.enqueue(
+                    recipient=recipient,
+                    template=REMINDER_TEMPLATE,
+                    payload={
+                        "application_id": str(row["id"]),
+                        "seedbed_name": self._catalog.notification_target(call["seedbed_id"])["name"],
+                        "number": row["number"],
+                        "link": f"{self._base_url}/mi-cuenta?tab=postulaciones",
+                    },
+                )
+        return True
+
+    def _cancel_reminder(self, application_id: UUID) -> None:
+        """An answered or withdrawn application no longer needs the reminder that is still queued."""
+        self._notifications.cancel_pending(template=REMINDER_TEMPLATE, match={"application_id": str(application_id)})
 
     def erase_answers_of_student(self, student_id: UUID) -> None:
         with self._db.transaction() as conn:
             repository.erase_answers_of_student(conn, student_id)
+
+    # Helpers -----------------------------------------------------------------------------------
+
+    def _owned(
+        self, conn: Any, actor: Actor, application_id: UUID, *, lock: bool = False
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """The application and its call, if the actor directs the seedbed."""
+        row = repository.get(conn, application_id, lock=lock)
+        if row is None:
+            raise NotFound("No encontramos esta postulación.")
+        call = self._calls.get(row["call_id"])
+        self._catalog.require_owner(actor, call["seedbed_id"])
+        return row, call
+
+    def _view_for_director(self, row: Mapping[str, Any], call: Mapping[str, Any]) -> dict[str, Any]:
+        profile = self._identity.profiles([row["student_id"]]).get(row["student_id"])
+        return self._director_view(row, profile, call)
 
     @staticmethod
     def _director_view(row: Mapping[str, Any], profile: Mapping[str, Any] | None, call: Mapping[str, Any]) -> dict[str, Any]:
@@ -223,6 +314,7 @@ class ApplicationService:
             "status": row["status"],
             "submitted_at": row["submitted_at"],
             "decided_at": row["decided_at"],
+            "status_changed_at": row["status_changed_at"],
             "call_id": row["call_id"],
             "term": call["term"],
             "form": None

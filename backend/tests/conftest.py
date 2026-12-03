@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from datetime import datetime
 from uuid import uuid4
 
+import httpx
 import psycopg
 import pytest
 from flask import Flask
@@ -62,6 +63,16 @@ def drop_database(conninfo: str) -> None:
         raise RuntimeError(f"Refusing to drop {name!r}: test database names must contain '_test'")
     with psycopg.connect(with_dbname(conninfo, "postgres"), autocommit=True) as admin:
         admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name)))
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test reaches the real Resend API: HTTP clients only work over httpx.MockTransport."""
+
+    def refuse(self: httpx.HTTPTransport, request: httpx.Request) -> httpx.Response:
+        raise AssertionError("tests must not use the network")
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", refuse)
 
 
 @pytest.fixture(scope="session")

@@ -2,6 +2,7 @@
 import type {
   Area,
   Autorizacion,
+  AvisoConvocatoria,
   EstadoPostulacion,
   Metricas,
   Perfil,
@@ -74,16 +75,23 @@ export interface ApiStudentApplication {
   status: string
   submitted_at: string
   decided_at: string | null
+  status_changed_at: string
   availability: string | null
   motivation: string | null
   term: string
   seedbed: { id: string; name: string | null }
 }
 
+export interface ApiCallAlert {
+  seedbed: { id: string; name: string | null }
+  created_at: string
+}
+
 export interface ApiMyData {
   profile: ApiProfile
   consents: ApiConsent[]
   applications: ApiStudentApplication[]
+  call_alerts: ApiCallAlert[]
 }
 
 export interface ApiDirectorApplication {
@@ -92,6 +100,7 @@ export interface ApiDirectorApplication {
   status: string
   submitted_at: string
   decided_at: string | null
+  status_changed_at: string
   term: string
   form: { full_name: string | null; program: string | null; semester: number | null; availability: string | null; motivation: string | null } | null
 }
@@ -116,6 +125,10 @@ export interface ApiMetrics {
     unauthorized_count: number
     alert: boolean
   }
+  response_time: {
+    goal_pct: number
+    months: { month: string; measured: number; on_time_pct: number | null; late_pct: number | null; kri1_alert: boolean }[]
+  }
 }
 
 const ROLES: Record<ApiProfile['role'], Exclude<Role, 'visitante'>> = {
@@ -126,7 +139,7 @@ const ROLES: Record<ApiProfile['role'], Exclude<Role, 'visitante'>> = {
 
 const ESTADOS: Record<string, EstadoPostulacion> = {
   submitted: 'Enviada',
-  in_review: 'Enviada',
+  in_review: 'En revisión',
   accepted: 'Aceptada',
   rejected: 'Rechazada',
   withdrawn: 'Retirada',
@@ -137,6 +150,20 @@ const FECHA_BOGOTA = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogot
 /** Fecha AAAA-MM-DD en hora de Bogotá. */
 export function fechaBogota(iso: string): string {
   return FECHA_BOGOTA.format(new Date(iso))
+}
+
+const HORA_BOGOTA = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'medium' })
+
+/**
+ * Fecha y hora de Bogotá sin zona (AAAA-MM-DDTHH:mm:ss). Las pantallas toman el día del texto y la hora del
+ * navegador: así el día y la hora coinciden, aunque la API responda en UTC o el navegador esté en otra zona.
+ */
+export function horaBogota(iso: string): string {
+  return HORA_BOGOTA.format(new Date(iso)).replace(' ', 'T')
+}
+
+export function aEstado(status: string): EstadoPostulacion {
+  return ESTADOS[status] ?? 'Enviada'
 }
 
 export function semestreTexto(n: number | null | undefined): string {
@@ -196,7 +223,7 @@ export function aPerfil(p: ApiProfile): Perfil | null {
     nombre: p.full_name ?? '',
     programa: p.program ?? '',
     semestre: semestreTexto(p.semester),
-    mayorEdadAt: p.adult_declared_at,
+    mayorEdadAt: horaBogota(p.adult_declared_at),
   }
 }
 
@@ -206,10 +233,14 @@ export function aAutorizacion(c: ApiConsent, correo: string): Autorizacion {
     correo,
     finalidad: c.purpose === 'application' ? 'postulacion' : 'avisos',
     version: c.notice_version,
-    fechaHora: c.granted_at,
+    fechaHora: horaBogota(c.granted_at),
     estado: c.status === 'valid' ? 'Vigente' : 'Revocada',
-    revocadaAt: c.revoked_at ?? undefined,
+    revocadaAt: c.revoked_at ? horaBogota(c.revoked_at) : undefined,
   }
+}
+
+export function aAviso(a: ApiCallAlert): AvisoConvocatoria {
+  return { semilleroId: a.seedbed.id, semillero: a.seedbed.name ?? '', fechaHora: horaBogota(a.created_at) }
 }
 
 export function aPostulacionDeEstudiante(a: ApiStudentApplication, perfil: ApiProfile): Postulacion {
@@ -224,10 +255,11 @@ export function aPostulacionDeEstudiante(a: ApiStudentApplication, perfil: ApiPr
     semestre: semestreTexto(perfil.semester),
     disponibilidad: a.availability ?? '',
     mensaje: a.motivation ?? '',
-    fechaEnvio: a.submitted_at,
+    fechaEnvio: horaBogota(a.submitted_at),
     periodo: a.term as Postulacion['periodo'],
-    estado: ESTADOS[a.status] ?? 'Enviada',
-    decisionAt: a.decided_at ?? undefined,
+    estado: aEstado(a.status),
+    decisionAt: a.decided_at ? horaBogota(a.decided_at) : undefined,
+    cambioEstadoAt: horaBogota(a.status_changed_at),
     autorizacionId: 'registrada',
     revisada: true,
   }
@@ -244,12 +276,13 @@ export function aPostulacionDeDirector(a: ApiDirectorApplication, semilleroId: s
     semestre: semestreTexto(a.form?.semester),
     disponibilidad: a.form?.availability ?? '',
     mensaje: a.form?.motivation ?? '',
-    fechaEnvio: a.submitted_at,
+    fechaEnvio: horaBogota(a.submitted_at),
     periodo: a.term as Postulacion['periodo'],
-    estado: ESTADOS[a.status] ?? 'Enviada',
-    decisionAt: a.decided_at ?? undefined,
+    estado: aEstado(a.status),
+    decisionAt: a.decided_at ? horaBogota(a.decided_at) : undefined,
+    cambioEstadoAt: horaBogota(a.status_changed_at),
     autorizacionId: 'registrada',
-    revisada: true,
+    revisada: a.status !== 'submitted',
   }
 }
 
@@ -276,6 +309,16 @@ export function aMetricas(m: ApiMetrics): Metricas {
       meta: a.goal_pct,
       sinAutorizacion: a.unauthorized_count,
       alerta: a.alert,
+    },
+    respuesta: {
+      meta: m.response_time.goal_pct,
+      meses: m.response_time.months.map((x) => ({
+        mes: x.month,
+        medidas: x.measured,
+        aTiempo: x.on_time_pct,
+        tarde: x.late_pct,
+        alerta: x.kri1_alert,
+      })),
     },
   }
 }

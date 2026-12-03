@@ -1,4 +1,4 @@
-"""Phase 2: sign-in and roles (HU-08, HU-09) and the adult declaration (HU-15)."""
+"""Phases 2 and 10: sign-in and roles (HU-08, HU-09, HU-10) and the adult declaration (HU-15)."""
 
 from dataclasses import replace
 from datetime import datetime
@@ -9,7 +9,7 @@ from flask import redirect
 from app import create_app
 from app.modules.identity.providers import IdentityProviderError, VerifiedIdentity
 from app.modules.identity.providers.google import identity_from_claims
-from tests.factories import VALID_FORM, insert_call, insert_seedbed, make_director, make_student, sign_in
+from tests.factories import VALID_FORM, insert_call, insert_seedbed, insert_user, make_director, make_student, sign_in
 
 
 class StubProvider:
@@ -92,7 +92,7 @@ def test_hu08_next_only_accepts_internal_relative_paths(client, provider, next_p
 def test_hu08_server_rejects_accounts_outside_the_institution(client, provider, conn, identity):
     response = _sign_in_with(client, provider, identity)
 
-    assert response.location == "/ingresar?error=domain"
+    assert response.location == "/?login_error=domain_not_allowed"
     assert client.get("/api/v1/me").status_code == 401
     assert conn.execute("SELECT count(*) AS n FROM app_user").fetchone()["n"] == 0
 
@@ -102,7 +102,7 @@ def test_hu08_provider_failures_do_not_sign_in(client, provider):
 
     response = client.get("/api/v1/auth/callback")
 
-    assert response.location == "/ingresar?error=login_failed"
+    assert response.location == "/?login_error=login_failed"
     assert client.get("/api/v1/me").status_code == 401
 
 
@@ -181,6 +181,65 @@ def test_hu09_vice_dean_emails_get_the_vice_dean_role(client, provider):
     assert client.get("/api/v1/me").get_json()["role"] == "vice_dean"
 
 
+# HU-10 -----------------------------------------------------------------------------------------
+
+EXTERNAL = VerifiedIdentity("ana.perez@gmail.com", "Ana", True, None)
+
+
+def test_hu10_a_failed_sign_in_returns_to_the_page_it_came_from(client, provider):
+    response = _sign_in_with(client, provider, EXTERNAL, next_path="/semilleros/abc?tab=lineas#requisitos")
+
+    assert response.location == "/semilleros/abc?tab=lineas&login_error=domain_not_allowed#requisitos"
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [("access_denied", "access_denied"), ("mismatching_state", "login_failed"), ("missing_id_token", "login_failed")],
+)
+def test_hu10_the_reason_distinguishes_cancelling_from_failing(client, provider, error, code):
+    provider.error = IdentityProviderError(error)
+
+    assert client.get("/api/v1/auth/callback").location == f"/?login_error={code}"
+
+
+def test_hu10_help_appears_from_the_third_consecutive_failure(client, provider):
+    locations = [_sign_in_with(client, provider, EXTERNAL).location for _ in range(4)]
+
+    assert ["login_help=1" in location for location in locations] == [False, False, True, True]
+
+
+def test_hu10_signing_in_resets_the_count(client, provider):
+    for _ in range(2):
+        _sign_in_with(client, provider, EXTERNAL)
+    _sign_in_with(client, provider, institutional())
+    client.post("/api/v1/auth/logout")
+
+    assert "login_help" not in _sign_in_with(client, provider, EXTERNAL).location
+
+
+def test_hu10_retrying_does_not_pile_up_parameters(client, provider):
+    response = _sign_in_with(client, provider, EXTERNAL, next_path="/?q=robots&login_error=login_failed&login_help=1")
+
+    assert response.location == "/?q=robots&login_error=domain_not_allowed"
+
+
+def test_hu10_the_email_never_travels_in_the_url_or_the_logs(client, provider, caplog):
+    caplog.set_level("DEBUG")
+
+    location = _sign_in_with(client, provider, EXTERNAL).location
+
+    for text in (location, caplog.text):
+        assert "ana.perez" not in text and "gmail" not in text
+
+
+def test_hu10_the_server_says_which_email_is_needed(config, db, clock):
+    client = create_app(replace(config, dev_login_enabled=True), database=db, clock=clock).test_client()
+
+    response = client.post("/api/v1/auth/dev-login", json={"email": "ana@gmail.com"})
+
+    assert response.get_json()["message"] == "Solo puedes entrar con tu correo @unal.edu.co"
+
+
 # Development sign-in ---------------------------------------------------------------------------
 
 
@@ -195,12 +254,43 @@ def test_dev_login_does_not_exist_unless_enabled(client):
 
 
 def test_dev_login_applies_the_same_domain_rules(config, db, clock):
-    client = create_app(replace(config, dev_login_enabled=True), database=db, clock=clock).test_client()
+    anyone = replace(config, dev_login_enabled=True, dev_login_emails=frozenset({"*"}))
+    client = create_app(anyone, database=db, clock=clock).test_client()
 
     assert client.post("/api/v1/auth/dev-login", json={"email": "ana@gmail.com"}).status_code == 403
     response = client.post("/api/v1/auth/dev-login", json={"email": "Ana@unal.edu.co"})
     assert response.status_code == 200
     assert client.get("/api/v1/me").get_json()["email"] == "ana@unal.edu.co"
+
+
+def test_dev_login_only_accepts_the_demo_accounts_by_default(config, db, clock, conn):
+    """Nobody can enter as someone else, even where it is enabled."""
+    client = create_app(replace(config, dev_login_enabled=True), database=db, clock=clock).test_client()
+    insert_user(conn, email="ana.perez@unal.edu.co", full_name="Ana Pérez")
+    path = "/api/v1/auth/dev-login"
+
+    for email in ("ana.perez@unal.edu.co", "ANA.PEREZ@unal.edu.co", "nueva@unal.edu.co", "vicedecanatura@unal.edu.co"):
+        response = client.post(path, json={"email": email})
+        assert (response.status_code, response.get_json()["code"]) == (403, "dev_login_not_allowed")
+    assert client.get("/api/v1/me").status_code == 401
+    assert client.post(path, json={"email": "Estudiante.Demo@unal.edu.co"}).status_code == 200
+    assert client.get("/api/v1/me").get_json()["email"] == "estudiante.demo@unal.edu.co"
+
+
+def test_only_google_confirms_that_the_address_belongs_to_the_person(client, config, db, clock, provider, conn):
+    def confirmed(email):
+        return conn.execute("SELECT email_confirmed_at FROM app_user WHERE email = %s", (email,)).fetchone()["email_confirmed_at"]
+
+    _sign_in_with(client, provider, institutional())
+    first = clock.now()
+    assert confirmed("ana.perez@unal.edu.co") == first
+    clock.set(first.replace(hour=20))
+    _sign_in_with(client, provider, institutional())
+    assert confirmed("ana.perez@unal.edu.co") == first, "the first confirmation is kept"
+
+    local = create_app(replace(config, dev_login_enabled=True), database=db, clock=clock).test_client()
+    local.post("/api/v1/auth/dev-login", json={"email": "estudiante.demo@unal.edu.co"})
+    assert confirmed("estudiante.demo@unal.edu.co") is None
 
 
 # HU-15 -----------------------------------------------------------------------------------------

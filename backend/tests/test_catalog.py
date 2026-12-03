@@ -299,3 +299,49 @@ def test_hu30_owner_sees_unpublished_contact_settings(app, conn):
 
     assert owner_view["contact_settings"]["phone"] == "601 555 0100"
     assert "contact_settings" not in public_view
+
+
+# HU-03 -----------------------------------------------------------------------------------------
+
+
+def test_hu03_areas_are_those_with_at_least_one_seedbed_in_list_order(client, conn):
+    insert_seedbed(conn, area="Materiales")
+    insert_seedbed(conn, area="Bioingeniería")
+    insert_seedbed(conn, area="Bioingeniería")
+
+    assert client.get("/api/v1/areas").get_json() == {"items": ["Bioingeniería", "Materiales"]}
+
+
+def test_hu03_area_links_never_lead_to_an_empty_search(client, conn):
+    insert_seedbed(conn, area="Electrónica")
+    insert_seedbed(conn, area="Materiales")
+
+    for area in client.get("/api/v1/areas").get_json()["items"]:
+        assert client.get("/api/v1/seedbeds", query_string={"area": area}).get_json()["total"] > 0
+
+
+def test_hu03_area_filters_the_catalog_and_combines_with_the_keyword(client, conn):
+    insert_seedbed(conn, name="Robots blandos", area="Materiales")
+    insert_seedbed(conn, name="Robots móviles", area="Robótica y control")
+    insert_seedbed(conn, name="Aleaciones", area="Materiales")
+
+    def names(**query):
+        return [item["name"] for item in client.get("/api/v1/seedbeds", query_string=query).get_json()["items"]]
+
+    assert names(area="Materiales") == ["Aleaciones", "Robots blandos"]
+    assert names(area="Materiales", q="ROBOTS") == ["Robots blandos"]
+
+
+def test_hu03_an_unknown_area_is_invalid(client):
+    response = client.get("/api/v1/seedbeds", query_string={"area": "Gastronomía"})
+
+    assert response.status_code == 422
+    assert response.get_json()["field"] == "area"
+
+
+def test_hu03_a_search_without_matches_is_empty_and_not_an_error(client, conn):
+    insert_seedbed(conn)
+
+    response = client.get("/api/v1/seedbeds", query_string={"q": "<xyz>"})
+
+    assert (response.status_code, response.get_json()["total"]) == (200, 0)

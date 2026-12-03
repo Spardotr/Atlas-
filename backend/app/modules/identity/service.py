@@ -30,7 +30,7 @@ PROGRAMS = (
 MAX_SEMESTER = 10  # the form offers 1 to 9 and "10 o más"
 PROFILE_FIELDS = ("full_name", "program", "semester")
 
-DOMAIN_REJECTED = "Ingresa con tu correo institucional @unal.edu.co."
+DOMAIN_REJECTED = "Solo puedes entrar con tu correo @unal.edu.co"
 ADULT_DECLARATION_REQUIRED = "Primero declara que eres mayor de edad."
 
 
@@ -52,8 +52,12 @@ class IdentityService:
 
     # Sign-in -----------------------------------------------------------------------------------
 
-    def sign_in(self, identity: VerifiedIdentity) -> Actor:
-        """Create the profile on first sign-in (keyed by the institutional email) and refresh the role."""
+    def sign_in(self, identity: VerifiedIdentity, *, confirms_email: bool) -> Actor:
+        """Create the profile on first sign-in (keyed by the institutional email) and refresh the role.
+
+        `confirms_email` is true only when the provider proved that the person owns the address, which
+        lets them receive email in environments that write to confirmed people only.
+        """
         email = identity.email.strip().lower()
         if not (
             identity.email_verified
@@ -69,6 +73,8 @@ class IdentityService:
                 row = repository.insert(conn, email=email, full_name=name, role=role, created_at=self._clock.now())
             else:
                 repository.set_role(conn, row["id"], role)
+            if confirms_email:
+                repository.confirm_email(conn, row["id"], at=self._clock.now())
             if role == DIRECTOR:
                 self._catalog.link_director(email, row["id"])
         actor = self.get_actor(row["id"])
@@ -130,6 +136,14 @@ class IdentityService:
             }
             for row in rows
         }
+
+    def is_email_confirmed(self, email: str) -> bool:
+        with self._db.connection() as conn:
+            return repository.is_confirmed(conn, email.lower())
+
+    def user_id_at(self, email: str) -> UUID | None:
+        with self._db.connection() as conn:
+            return repository.id_of_active_email(conn, email)
 
     def contact_email(self, user_id: UUID) -> str | None:
         with self._db.connection() as conn:

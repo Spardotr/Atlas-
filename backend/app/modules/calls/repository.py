@@ -1,4 +1,4 @@
-"""SQL for open_call. Only the calls module reads or writes this table.
+"""SQL for open_call and call_alert. Only the calls module reads or writes these tables.
 
 A call closes by itself at 23:59 (America/Bogota) of closes_on. Every query computes the effective
 status from the `now` it receives, so no scheduled job is needed (HU-32).
@@ -90,3 +90,63 @@ def update(conn: Connection, call_id: UUID, values: Mapping[str, Any]) -> None:
         sql.SQL("UPDATE open_call SET {} WHERE id = {}").format(assignments, sql.Placeholder("id")),
         {**values, "id": call_id},
     )
+
+
+# call_alert (HU-13, HU-14) --------------------------------------------------------------------
+
+_ACTIVE_ALERT = "notified_at IS NULL AND cancelled_at IS NULL"
+
+
+def lock_alerts(conn: Connection, seedbed_id: UUID) -> None:
+    """Serializes asking for an alert and opening a call of the same seedbed until the transaction
+    ends: an alert either sees the open call or is there when the emails are queued."""
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"call_alert:{seedbed_id}",))
+
+
+def active_alerts(conn: Connection, user_id: UUID) -> list[dict[str, Any]]:
+    return conn.execute(
+        f"SELECT id, seedbed_id, created_at FROM call_alert WHERE user_id = %s AND {_ACTIVE_ALERT} ORDER BY created_at, id",
+        (user_id,),
+    ).fetchall()
+
+
+def find_alert(conn: Connection, user_id: UUID, seedbed_id: UUID) -> dict[str, Any] | None:
+    return conn.execute(
+        f"SELECT id, seedbed_id, created_at FROM call_alert WHERE user_id = %s AND seedbed_id = %s AND {_ACTIVE_ALERT}",
+        (user_id, seedbed_id),
+    ).fetchone()
+
+
+def insert_alert(conn: Connection, *, user_id: UUID, seedbed_id: UUID, consent_id: UUID, at: datetime) -> dict[str, Any]:
+    return conn.execute(
+        """
+        INSERT INTO call_alert (user_id, seedbed_id, consent_id, created_at)
+        VALUES (%s, %s, %s, %s)
+        RETURNING id, seedbed_id, created_at
+        """,
+        (user_id, seedbed_id, consent_id, at),
+    ).fetchone()
+
+
+def cancel_alerts(conn: Connection, user_id: UUID, *, at: datetime, seedbed_id: UUID | None = None) -> int:
+    """One active alert, or all of the user's when no seedbed is given."""
+    return conn.execute(
+        f"""
+        UPDATE call_alert SET cancelled_at = %(at)s
+        WHERE user_id = %(user)s AND {_ACTIVE_ALERT} AND (%(seedbed)s::uuid IS NULL OR seedbed_id = %(seedbed)s)
+        """,
+        {"at": at, "user": user_id, "seedbed": seedbed_id},
+    ).rowcount
+
+
+def spend_alerts(conn: Connection, seedbed_id: UUID, *, at: datetime) -> list[UUID]:
+    """Mark the seedbed's active alerts as notified and return whom to write to."""
+    rows = conn.execute(
+        f"UPDATE call_alert SET notified_at = %s WHERE seedbed_id = %s AND {_ACTIVE_ALERT} RETURNING user_id",
+        (at, seedbed_id),
+    ).fetchall()
+    return [row["user_id"] for row in rows]
+
+
+def delete_alerts(conn: Connection, user_id: UUID) -> int:
+    return conn.execute("DELETE FROM call_alert WHERE user_id = %s", (user_id,)).rowcount

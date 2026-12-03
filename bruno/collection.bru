@@ -1,5 +1,5 @@
 docs {
-  # Atlas API · flujo completo del MVP
+  # Atlas API · flujo completo
 
   Recorre el MVP de punta a punta contra la app local y comprueba los criterios de aceptación de cada
   historia. Necesita la app corriendo (`docker compose up --build`): el backend con
@@ -9,6 +9,9 @@ docs {
   Correr todo en consola, desde esta carpeta:
 
       npx @usebruno/cli@4.4.0 run -r --env local
+
+  Es para la app local: crea estudiantes nuevos con el ingreso de desarrollo, que en los demás ambientes
+  solo acepta las cuentas de demostración. En un ambiente sin Mailpit, las revisiones de correos se saltan.
 
   En la app de Bruno: abrir la carpeta `bruno/`, elegir el ambiente `local` y usar *Run* sobre la
   colección. Bruno guarda la cookie de sesión entre solicitudes, igual que el navegador.
@@ -22,9 +25,11 @@ docs {
      tratamiento de datos y se postula.
   4. Otro director no puede verla; el director del semillero la revisa y la rechaza (rechazar no gasta
      cupos, así que la colección se puede correr muchas veces).
-  5. El estudiante ve el resultado, consulta y corrige sus datos, revoca la autorización y elimina su
+  5. El estudiante pide un aviso de convocatoria, el segundo director de demostración abre la suya y el
+     correo llega a Mailpit.
+  6. El estudiante ve el resultado, consulta y corrige sus datos, revoca la autorización y elimina su
      perfil.
-  6. La Vicedecanatura consulta los indicadores y comprueba que una carga CSV con una fila inválida no
+  7. La Vicedecanatura consulta los indicadores y comprueba que una carga CSV con una fila inválida no
      guarda nada.
 
   Cada corrida deja una postulación rechazada de un perfil eliminado, que cuenta en los indicadores.

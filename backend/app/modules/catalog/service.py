@@ -65,9 +65,13 @@ class CatalogService:
 
     # Public catalog ----------------------------------------------------------------------------
 
-    def search(self, query: str | None, page: int) -> dict[str, Any]:
+    def search(self, query: str | None, page: int, area: str | None = None) -> dict[str, Any]:
+        if area is not None and area not in AREAS:
+            raise ValidationFailed("Elige un área temática de la lista.", code="invalid_area", field="area")
         with self._db.connection() as conn:
-            rows, total = repository.search(conn, query=query, limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE)
+            rows, total = repository.search(
+                conn, query=query, area=area, limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE
+            )
             lines = repository.lines_for(conn, [row["id"] for row in rows])
         return {
             "items": [self._view(row, lines.get(row["id"], [])) for row in rows],
@@ -75,6 +79,12 @@ class CatalogService:
             "page_size": PAGE_SIZE,
             "total": total,
         }
+
+    def areas(self) -> list[str]:
+        """HU-03: areas with at least one seedbed, so that no link leads to another empty search."""
+        with self._db.connection() as conn:
+            in_use = repository.areas_in_use(conn)
+        return [area for area in AREAS if area in in_use]
 
     def get(self, seedbed_id: UUID, actor: Actor | None = None) -> dict[str, Any]:
         with self._db.connection() as conn:

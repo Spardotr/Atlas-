@@ -1,4 +1,5 @@
-"""Call rules (HU-32, HU-12): one open call per seedbed, automatic closing, early closing."""
+"""Call rules (HU-32, HU-12): one open call per seedbed, automatic closing, early closing. Alerts of
+the next opening (HU-13, HU-14)."""
 
 from __future__ import annotations
 
@@ -11,7 +12,11 @@ from psycopg import errors
 
 from app.modules.calls import repository
 from app.modules.catalog.service import CatalogService
-from app.shared.auth import Actor
+from app.modules.identity.service import IdentityService
+from app.modules.notifications.service import NOTICES as NOTICES_EMAIL
+from app.modules.notifications.service import NotificationService
+from app.modules.privacy.service import NOTICES, ConsentService
+from app.shared.auth import STUDENT, Actor, require_role
 from app.shared.clock import Clock, bogota_today, term_of
 from app.shared.db import Database
 from app.shared.errors import Conflict, NotFound, ValidationFailed
@@ -19,13 +24,30 @@ from app.shared.validation import reject_unknown, required_date, required_int
 
 MAX_SEATS = 200
 NO_OPEN_CALL = "Este semillero no tiene convocatoria abierta."
+CALL_IS_OPEN = "La convocatoria de este semillero ya está abierta: puedes postularte."
+NOTICES_REQUIRED = "Acepta la autorización de avisos por correo para pedir este aviso."
+ONLY_STUDENTS = "Solo los estudiantes piden avisos de convocatorias."
 
 
 class CallService:
-    def __init__(self, db: Database, clock: Clock, catalog: CatalogService) -> None:
+    def __init__(
+        self,
+        db: Database,
+        clock: Clock,
+        *,
+        catalog: CatalogService,
+        identity: IdentityService,
+        consents: ConsentService,
+        notifications: NotificationService,
+        public_base_url: str,
+    ) -> None:
         self._db = db
         self._clock = clock
         self._catalog = catalog
+        self._identity = identity
+        self._consents = consents
+        self._notifications = notifications
+        self._base_url = public_base_url.rstrip("/")
 
     # Reads -------------------------------------------------------------------------------------
 
@@ -82,6 +104,7 @@ class CallService:
             raise ValidationFailed("Usa el formato de periodo AAAA-1 o AAAA-2.", code="invalid_term", field="term")
         now = self._clock.now()
         with self._db.transaction() as conn:
+            repository.lock_alerts(conn, seedbed_id)
             current = repository.find_open_row(conn, seedbed_id, now=now)
             if current is not None:
                 if current["is_open"]:
@@ -95,7 +118,9 @@ class CallService:
                     )
             except errors.UniqueViolation:
                 raise Conflict("Ya hay una convocatoria abierta para este semillero.", code="call_already_open") from None
-        return self.get(call_id)
+            call = self.get(call_id)
+            self._notify_opening(conn, call)
+        return call
 
     def update(self, actor: Actor, call_id: UUID, payload: Mapping[str, Any]) -> dict[str, Any]:
         """Close early (status = 'closed') or change the closing date and seats. Values are assigned."""
@@ -111,6 +136,7 @@ class CallService:
         if status not in (None, "open", "closed"):
             raise ValidationFailed("El estado solo puede ser open o closed.", code="invalid_status", field="status")
         with self._db.transaction() as conn:
+            repository.lock_alerts(conn, current["seedbed_id"])
             row = repository.get(conn, call_id, now=self._clock.now(), lock="FOR UPDATE")
             if row["status"] == "closed":
                 if status == "closed" and not values:
@@ -119,7 +145,89 @@ class CallService:
             repository.update(conn, call_id, values)
             if status == "closed":
                 repository.close(conn, call_id, closed_at=self._clock.now())
-        return self.get(call_id)
+            call = self.get(call_id)
+            if not row["is_open"] and call["status"] == "open":
+                # It had closed by itself, and a later closing date opens it again.
+                self._notify_opening(conn, call)
+        return call
+
+    # Alerts (HU-13, HU-14) ---------------------------------------------------------------------
+
+    def alerts_of(self, actor: Actor) -> list[dict[str, Any]]:
+        require_role(actor, STUDENT, message=ONLY_STUDENTS)
+        with self._db.connection() as conn:
+            rows = repository.active_alerts(conn, actor.id)
+        names = self._catalog.names(row["seedbed_id"] for row in rows)
+        return [self._alert_view(row, names) for row in rows]
+
+    def ask_alert(self, actor: Actor, seedbed_id: UUID) -> tuple[dict[str, Any], bool]:
+        """Returns (alert, created). Asking again keeps the one it already has."""
+        require_role(actor, STUDENT, message=ONLY_STUDENTS)
+        names = self._catalog.names([seedbed_id])
+        if seedbed_id not in names:
+            raise NotFound("No encontramos este semillero.")
+        self._identity.require_adult(actor)
+        with self._db.transaction() as conn:
+            repository.lock_alerts(conn, seedbed_id)
+            consent = self._consents.valid_consent(actor.id, NOTICES, lock=True)
+            if consent is None:
+                raise Conflict(NOTICES_REQUIRED, code="notices_consent_required")
+            current = self.current_calls([seedbed_id]).get(seedbed_id)
+            if current is not None and current["status"] == "open":
+                raise Conflict(CALL_IS_OPEN, code="call_open")
+            row = repository.find_alert(conn, actor.id, seedbed_id)
+            if row is not None:
+                return self._alert_view(row, names), False
+            row = repository.insert_alert(
+                conn, user_id=actor.id, seedbed_id=seedbed_id, consent_id=consent["id"], at=self._clock.now()
+            )
+        return self._alert_view(row, names), True
+
+    def cancel_alert(self, actor: Actor, seedbed_id: UUID) -> None:
+        require_role(actor, STUDENT, message=ONLY_STUDENTS)
+        with self._db.transaction() as conn:
+            repository.cancel_alerts(conn, actor.id, at=self._clock.now(), seedbed_id=seedbed_id)
+
+    def cancel_alerts_of(self, user_id: UUID) -> int:
+        """HU-36: without the notices authorization there are no alerts."""
+        with self._db.transaction() as conn:
+            return repository.cancel_alerts(conn, user_id, at=self._clock.now())
+
+    def delete_alerts_of(self, user_id: UUID) -> int:
+        """HU-35."""
+        with self._db.transaction() as conn:
+            return repository.delete_alerts(conn, user_id)
+
+    def _notify_opening(self, conn: Any, call: Mapping[str, Any]) -> None:
+        """HU-14: one email per active alert, queued in the transaction that opens the call. The alert
+        is spent: closing and opening again repeats nothing."""
+        user_ids = repository.spend_alerts(conn, call["seedbed_id"], at=self._clock.now())
+        if not user_ids:
+            return
+        name = self._catalog.names([call["seedbed_id"]])[call["seedbed_id"]]
+        for user_id in user_ids:
+            recipient = self._identity.contact_email(user_id)
+            if recipient is None:
+                continue
+            self._notifications.enqueue(
+                recipient=recipient,
+                template="call_opened",
+                purpose=NOTICES_EMAIL,
+                payload={
+                    "seedbed_name": name,
+                    "closes_on": call["closes_on"].strftime("%d/%m/%Y"),
+                    "seats": call["seats"],
+                    "link": f"{self._base_url}/semilleros/{call['seedbed_id']}",
+                    "revoke_link": f"{self._base_url}/mi-cuenta?tab=autorizaciones",
+                },
+            )
+
+    @staticmethod
+    def _alert_view(row: Mapping[str, Any], names: Mapping[UUID, str]) -> dict[str, Any]:
+        return {
+            "seedbed": {"id": row["seedbed_id"], "name": names.get(row["seedbed_id"])},
+            "created_at": row["created_at"],
+        }
 
     # Helpers -----------------------------------------------------------------------------------
 

@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { StoreContext, type Store, type Toast } from '../storeContext'
-import { VERSION_AVISO, type Autorizacion, type Metricas, type Perfil, type Postulacion, type Role, type Semillero, type Sesion } from '../types'
+import { VERSION_AVISO, type Area, type Autorizacion, type AvisoConvocatoria, type Metricas, type Perfil, type Postulacion, type Role, type Semillero, type Sesion } from '../types'
 import { uid } from '../lib/utils'
 import { api, ApiError } from './client'
 import {
   aAutorizacion,
+  aAviso,
+  aEstado,
   aMetricas,
   aPerfil,
   aPostulacionDeDirector,
   aPostulacionDeEstudiante,
   aSemillero,
   aSesion,
+  horaBogota,
   semestreNumero,
   type ApiConsent,
   type ApiDirectorApplication,
@@ -27,10 +30,12 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
   const [intento, setIntento] = useState(0)
   const [opcionesLogin, setOpcionesLogin] = useState({ google: false, devLogin: false })
   const [semilleros, setSemilleros] = useState<Semillero[]>([])
+  const [areasConSemilleros, setAreasConSemilleros] = useState<Area[] | null>(null)
   const [sesion, setSesion] = useState<Sesion | null>(null)
   const [perfil, setPerfil] = useState<Perfil | null>(null)
   const [postulaciones, setPostulaciones] = useState<Postulacion[]>([])
   const [autorizaciones, setAutorizaciones] = useState<Autorizacion[]>([])
+  const [avisos, setAvisos] = useState<AvisoConvocatoria[]>([])
   const [metricas, setMetricas] = useState<Metricas | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [showHU, setShowHU] = useState(false)
@@ -71,14 +76,17 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
         setPerfil(null)
         setPostulaciones([])
         setAutorizaciones([])
+        setAvisos([])
         setMetricas(null)
         return null
       }
       const nueva = aSesion(me)
+      setAvisos([])
       if (me.role === 'student') {
         const datos = await api<ApiMyData>('/me/data')
         setPerfil(aPerfil(datos.profile))
         setAutorizaciones(datos.consents.map((c) => aAutorizacion(c, me.email)))
+        setAvisos(datos.call_alerts.map(aAviso))
         setPostulaciones(datos.applications.map((a) => aPostulacionDeEstudiante(a, datos.profile)))
         setMetricas(null)
       } else if (me.role === 'director') {
@@ -120,8 +128,13 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
     setEstadoCarga('cargando')
     ;(async () => {
       try {
-        const [opciones] = await Promise.all([api<{ google: boolean; dev_login: boolean }>('/auth/options'), cargarCatalogo()])
+        const [opciones, areas] = await Promise.all([
+          api<{ google: boolean; dev_login: boolean }>('/auth/options'),
+          api<{ items: Area[] }>('/areas').catch(() => null), // sin esta lista se muestran todas las áreas
+          cargarCatalogo(),
+        ])
         if (!vigente) return
+        setAreasConSemilleros(areas?.items ?? null)
         setOpcionesLogin({ google: opciones.google, devLogin: opciones.dev_login })
         await recargarCuenta()
         if (vigente) setEstadoCarga('listo')
@@ -145,7 +158,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
         toast(`Bienvenido/a, ${nueva!.nombre}`)
         return { ok: true, role: nueva!.role as Role }
       } catch (e) {
-        if (e instanceof ApiError && e.status === 403) return { ok: false, error: 'dominio' }
+        if (e instanceof ApiError && e.status === 403 && e.code !== 'dev_login_not_allowed') return { ok: false, error: 'dominio' }
         avisarError(e)
         return { ok: false }
       }
@@ -209,6 +222,37 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
     [recargarCuenta, toast, avisarError],
   )
 
+  /** HU-13. La declaración de mayoría de edad y la autorización de avisos se registran antes, por separado. */
+  const pedirAviso: Store['pedirAviso'] = useCallback(
+    async (semilleroId) => {
+      try {
+        await api(`/me/call-alerts/${semilleroId}`, { method: 'PUT' })
+        await recargarCuenta()
+        toast('Te avisaremos por correo cuando abra la convocatoria')
+        return true
+      } catch (e) {
+        // La convocatoria pudo abrirse mientras la ficha estaba en pantalla.
+        if (e instanceof ApiError && e.code === 'call_open') await refrescarSemillero(semilleroId).catch(() => undefined)
+        avisarError(e)
+        return false
+      }
+    },
+    [recargarCuenta, refrescarSemillero, toast, avisarError],
+  )
+
+  const cancelarAviso: Store['cancelarAviso'] = useCallback(
+    async (semilleroId) => {
+      try {
+        await api(`/me/call-alerts/${semilleroId}`, { method: 'DELETE' })
+        await recargarCuenta()
+        toast('Aviso cancelado')
+      } catch (e) {
+        avisarError(e)
+      }
+    },
+    [recargarCuenta, toast, avisarError],
+  )
+
   const enviarPostulacion: Store['enviarPostulacion'] = useCallback(
     async (semilleroId, datos) => {
       const convocatoria = semilleros.find((s) => s.id === semilleroId)?.convocatoria
@@ -235,7 +279,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
           semilleroId,
           correo: sesion?.correo ?? '',
           ...datos,
-          fechaEnvio: r.submitted_at,
+          fechaEnvio: horaBogota(r.submitted_at),
           periodo: '2026-2',
           estado: 'Enviada',
           autorizacionId: 'registrada',
@@ -292,6 +336,24 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       }
     },
     [postulaciones, recargarCuenta, refrescarSemillero, toast, avisarError],
+  )
+
+  /** Abrir el detalle: queda registrado quién la abrió (TH-04) y pasa a revisión (HU-23). */
+  const abrirPostulacion = useCallback(
+    async (id: string) => {
+      try {
+        await api(`/applications/${id}`)
+        const r = await api<{ status: string; status_changed_at: string }>(`/applications/${id}/review`, { method: 'POST' })
+        setPostulaciones((prev) =>
+          prev.map((p) =>
+            p.id === id ? { ...p, estado: aEstado(r.status), cambioEstadoAt: horaBogota(r.status_changed_at), revisada: true } : p,
+          ),
+        )
+      } catch (e) {
+        avisarError(e)
+      }
+    },
+    [avisarError],
   )
 
   const actualizarSemillero: Store['actualizarSemillero'] = useCallback(
@@ -365,8 +427,10 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       sesion,
       perfil,
       semilleros,
+      areasConSemilleros,
       postulaciones,
       autorizaciones,
+      avisos,
       metricas,
       correos: [],
       bitacora: [],
@@ -382,8 +446,10 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       autorizar,
       autorizacionVigente,
       revocar,
+      pedirAviso,
+      cancelarAviso,
       enviarPostulacion,
-      abrirPostulacion: () => undefined,
+      abrirPostulacion,
       decidir,
       retirarPostulacion: noDisponible,
       actualizarSemillero,
@@ -394,8 +460,8 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       resetear: noDisponible,
     }),
     [
-      opcionesLogin, sesion, perfil, semilleros, postulaciones, autorizaciones, metricas, toasts, showHU, privacidadOk,
-      toast, loginAs, logout, declararMayorEdad, autorizar, autorizacionVigente, revocar, enviarPostulacion, decidir,
+      opcionesLogin, sesion, perfil, semilleros, areasConSemilleros, postulaciones, autorizaciones, avisos, metricas, toasts, showHU, privacidadOk,
+      toast, loginAs, logout, declararMayorEdad, autorizar, autorizacionVigente, revocar, pedirAviso, cancelarAviso, enviarPostulacion, abrirPostulacion, decidir,
       noDisponible, actualizarSemillero, actualizarConvocatoria, reclamarFicha, actualizarPerfil, eliminarPerfil,
     ],
   )

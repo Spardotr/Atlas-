@@ -1,0 +1,21 @@
+meta {
+  name: Un área fuera de la lista no es válida (HU-03)
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/seedbeds?area=Gastronomia
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 422", function () {
+    expect(res.getStatus()).to.equal(422);
+    expect(res.getBody().code).to.equal("invalid_area");
+  });
+  test("indica el campo", function () {
+    expect(res.getBody().field).to.equal("area");
+  });
+}

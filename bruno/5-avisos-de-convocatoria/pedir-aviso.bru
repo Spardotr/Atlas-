@@ -1,0 +1,20 @@
+meta {
+  name: Pedir el aviso (HU-13)
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/me/call-alerts/{{otherSeedbedId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+  test("es para ese semillero", function () {
+    expect(res.getBody().seedbed.id).to.equal(bru.getVar("otherSeedbedId"));
+  });
+}

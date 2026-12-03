@@ -80,6 +80,9 @@ def insert_application(conn: Connection, **values: Any) -> UUID:
     # Year 2000: never collides with the numbers the service takes from the real counter.
     values.setdefault("number", f"ATL-2000-{next(_application_numbers):04d}")
     values.setdefault("availability", "Entre 5 y 10 h por semana")
+    changed_at = values.get("decided_at") or values.get("submitted_at")
+    if changed_at is not None:
+        values.setdefault("status_changed_at", changed_at)
     return insert_row(conn, "application", values)
 
 

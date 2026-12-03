@@ -4,6 +4,7 @@ import { useStore } from '../store'
 import { convocatoriaAbierta, cuposDisponibles, enlaceWhatsApp, fmtFecha } from '../lib/utils'
 import { Alerta, HU } from '../components/UI'
 import { BadgeConvocatoria, SelloFicha, TarjetaSemillero } from '../components/Semillero'
+import AvisoConvocatoria from '../components/AvisoConvocatoria'
 import NoPermiso from '../components/NoPermiso'
 
 function Dato({ etiqueta, children, hu }: { etiqueta: string; children: React.ReactNode; hu?: string }) {
@@ -152,6 +153,8 @@ export default function Ficha() {
             <div className="space-y-3">
               <BadgeConvocatoria s={s} />
               <Alerta>Este semillero no tiene convocatoria abierta</Alerta>
+              {/* Con los cupos llenos la convocatoria sigue abierta en el backend: ahí no hay aviso que pedir. */}
+              {modo === 'api' && !s.convocatoria.abierta && <AvisoConvocatoria s={s} />}
               {esDirectorPropio && (
                 <Link to="/director/convocatoria" className="btn-outline w-full">Administrar convocatoria</Link>
               )}

@@ -1,0 +1,17 @@
+meta {
+  name: Pedirlo otra vez no crea otro (HU-13)
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/me/call-alerts/{{otherSeedbedId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

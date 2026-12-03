@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from psycopg import Connection
@@ -26,6 +26,12 @@ def record_status(conn: Connection, *, stale_before: datetime) -> dict[str, Any]
         """,
         (stale_before,),
     ).fetchone()
+
+
+def response_time_per_month(conn: Connection) -> dict[date, dict[str, Any]]:
+    """HU-27: one row per month with applications, of the last six."""
+    rows = conn.execute("SELECT month, on_time, late, measured FROM analytics.application_response_time").fetchall()
+    return {row["month"]: row for row in rows}
 
 
 def authorization_coverage(conn: Connection, term: str) -> dict[str, Any]:

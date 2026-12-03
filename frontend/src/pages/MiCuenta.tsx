@@ -25,7 +25,7 @@ export default function MiCuenta() {
   const [params, setParams] = useSearchParams()
   const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'datos') as Tab
   const navigate = useNavigate()
-  const { sesion, perfil, postulaciones, semilleros, autorizaciones, actualizarPerfil, revocar, retirarPostulacion, eliminarPerfil, modo } = useStore()
+  const { sesion, perfil, postulaciones, semilleros, autorizaciones, avisos, actualizarPerfil, revocar, cancelarAviso, retirarPostulacion, eliminarPerfil, modo } = useStore()
 
   const [editando, setEditando] = useState(false)
   const [form, setForm] = useState({ nombre: '', programa: '', semestre: '' })
@@ -157,9 +157,26 @@ export default function MiCuenta() {
         </section>
       )}
 
+      {tab === 'datos' && modo === 'api' && avisos.length > 0 && (
+        <section className="card mt-5" aria-labelledby="t-avisos">
+          <h2 id="t-avisos" className="section-title mb-3">Avisos de convocatorias<HU id="HU-13" /></h2>
+          <ul className="space-y-3 text-sm">
+            {avisos.map((a) => (
+              <li key={a.semilleroId} className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 last:border-0 last:pb-0" data-testid="mi-aviso">
+                <span>
+                  <Link to={`/semilleros/${a.semilleroId}`} className="font-semibold hover:underline">{a.semillero}</Link>
+                  <span className="block text-xs text-unal-gris-oscuro">Pedido el {fmtFechaHora(a.fechaHora)}</span>
+                </span>
+                <button className="btn-outline" onClick={() => void cancelarAviso(a.semilleroId)} aria-label={`Cancelar el aviso de ${a.semillero}`}>Cancelar aviso</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {tab === 'postulaciones' && (
         <section id="panel-postulaciones" role="tabpanel" aria-labelledby="tab-postulaciones">
-          <h2 id="t-post" className="section-title mb-3">Mis postulaciones<HU id="HU-21" /></h2>
+          <h2 id="t-post" className="section-title mb-3">Mis postulaciones<HU id="HU-21" />{modo === 'api' && <HU id="HU-23" />}</h2>
           {misPost.length === 0 ? (
             <div className="card text-sm">Todavía no te has postulado a ningún semillero. <Link to="/" className="font-semibold text-unal-verde-oscuro underline">Explorar semilleros</Link></div>
           ) : (
@@ -171,7 +188,7 @@ export default function MiCuenta() {
                     <div>
                       <Link to={`/semilleros/${p.semilleroId}`} className="font-semibold hover:underline">{s?.nombre}</Link>
                       <p className="text-xs text-unal-gris-oscuro">{p.numero} · enviada el {fmtFechaHora(p.fechaEnvio)}</p>
-                      {p.decisionAt && <p className="text-xs text-unal-gris-oscuro">Último cambio: {fmtFechaHora(p.decisionAt)}</p>}
+                      {(p.cambioEstadoAt ?? p.decisionAt) && <p className="text-xs text-unal-gris-oscuro">Último cambio: {fmtFechaHora((p.cambioEstadoAt ?? p.decisionAt)!)}</p>}
                     </div>
                     <div className="flex items-center gap-3">
                       <BadgeEstado e={p.estado} />
@@ -260,7 +277,9 @@ export default function MiCuenta() {
           <p className="font-semibold">{FINALIDAD[revocando.finalidad]}</p>
           <p className="mt-2">
             {revocando.finalidad === 'avisos'
-              ? 'Dejarás de recibir esos correos.'
+              ? modo === 'api' && avisos.length > 0
+                ? 'Dejarás de recibir esos correos y se cancelarán los avisos que pediste.'
+                : 'Dejarás de recibir esos correos.'
               : 'Tus postulaciones abiertas se retirarán y el director verá «Postulación retirada». Para volver a postularte tendrás que autorizar de nuevo.'}
           </p>
           <p className="mt-2 text-xs text-unal-gris-oscuro">La revocación quedará registrada con fecha y hora.</p>
@@ -285,7 +304,7 @@ export default function MiCuenta() {
           }
         >
           <p className="font-semibold">Se borra:</p>
-          <ul className="mb-3 list-disc pl-5"><li>Tu nombre, programa y semestre</li><li>Los mensajes de tus postulaciones</li><li>Tus postulaciones abiertas, que el director verá como «Postulación retirada»</li></ul>
+          <ul className="mb-3 list-disc pl-5"><li>Tu nombre, programa y semestre</li><li>Los mensajes de tus postulaciones</li>{modo === 'api' && avisos.length > 0 && <li>Los avisos de convocatoria que pediste</li>}<li>Tus postulaciones abiertas, que el director verá como «Postulación retirada»</li></ul>
           <p className="font-semibold">Queda como registro legal:</p>
           <ul className="mb-3 list-disc pl-5"><li>El registro de autorizaciones y revocaciones</li><li>La fecha y hora de la eliminación, sin datos de contacto</li></ul>
           <p className="text-xs">Tus datos se eliminarán en menos de 24 horas.</p>

@@ -202,15 +202,22 @@ def test_hu35_open_applications_are_withdrawn_and_the_director_sees_no_data(app,
     assert answers == {"availability": None, "motivation": None}
 
 
-def test_hu35_session_ends_and_queued_emails_to_the_student_are_dropped(app, conn, applied):
-    insert_row(conn, "outbox_email", {"recipient": "valentina.rojas@unal.edu.co", "template": "application_decided"})
+def test_hu35_session_ends_and_emails_to_the_student_lose_their_address(app, conn, applied):
+    email = {"recipient": "valentina.rojas@unal.edu.co", "template": "application_decided"}
+    pending = insert_row(conn, "outbox_email", email)
+    sent = insert_row(conn, "outbox_email", {**email, "status": "sent"})
     client = sign_in(app.test_client(), applied["student"]["id"])
 
     client.delete("/api/v1/me")
 
     assert client.get("/api/v1/me").status_code == 401
-    left = conn.execute("SELECT count(*) AS n FROM outbox_email WHERE recipient = 'valentina.rojas@unal.edu.co'")
-    assert left.fetchone()["n"] == 0
+    rows = conn.execute("SELECT id, status, recipient FROM outbox_email WHERE id = ANY(%s)", ([pending, sent],))
+    assert {row["id"]: (row["status"], row["recipient"]) for row in rows} == {
+        pending: ("cancelled", None),
+        sent: ("sent", None),
+    }
+    director = conn.execute("SELECT status FROM outbox_email WHERE template = 'new_application'").fetchone()
+    assert director["status"] == "pending", "emails to other people are untouched"
 
 
 def test_hu35_deletion_is_audited_without_personal_data(app, conn, applied):

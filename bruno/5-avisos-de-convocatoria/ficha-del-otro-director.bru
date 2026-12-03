@@ -1,0 +1,22 @@
+meta {
+  name: Ficha del otro director
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/me
+  body: none
+  auth: none
+}
+
+script:post-response {
+  bru.setVar("otherSeedbedId", res.getBody().seedbeds[0].id);
+  bru.setVar("otherSeedbedName", res.getBody().seedbeds[0].name);
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

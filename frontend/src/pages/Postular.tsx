@@ -76,7 +76,7 @@ export default function Postular() {
   const paso: 1 | 2 | 3 = !perfil ? 1 : !autVigente ? 2 : 3
   if (pasoInicial.current === null) pasoInicial.current = paso
   const enfocarPaso = paso !== pasoInicial.current
-  const previa = postulaciones.find((p) => p.correo === sesion?.correo && p.semilleroId === s.id && (p.estado === 'Enviada' || p.estado === 'Aceptada'))
+  const previa = postulaciones.find((p) => p.correo === sesion?.correo && p.semilleroId === s.id && (p.estado === 'Enviada' || p.estado === 'En revisión' || p.estado === 'Aceptada'))
 
   const validar = () => {
     const e: Record<string, string> = {}

@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% from "_button.html" import button %}
+{% block content %}
+              <p>Tu postulación <strong>{{ number }}</strong> al semillero <strong>{{ seedbed_name }}</strong> {{ "fue aceptada" if decision == "accepted" else "no fue aceptada" }}.</p>
+{{ button(link, "Ver el detalle en Atlas") }}
+{% endblock %}

@@ -66,6 +66,62 @@ function useIndicadores() {
   }
 }
 
+const MES = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+function nombreMes(mes: string): string {
+  const texto = MES.format(new Date(`${mes}-01T00:00:00Z`))
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
+/** HU-27: respuesta en 48 horas o menos, por mes. Solo existe con datos reales. */
+function TiempoDeRespuesta() {
+  const { metricas } = useStore()
+  if (!metricas) return null
+  const { meta, meses } = metricas.respuesta
+  return (
+    <section className="card mt-5" aria-labelledby="k4">
+      <h2 id="k4" className="section-title mb-1">Postulaciones respondidas en 48 horas o menos<HU id="HU-27" /></h2>
+      <p className="text-xs text-unal-gris-oscuro">Por mes de envío · Meta: {meta} % · Alerta del KRI 1: más del 15 % tarda más de 48 horas</p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-sm">
+          <caption className="sr-only">Porcentaje de postulaciones respondidas a tiempo en los últimos meses</caption>
+          <thead className="bg-unal-fondo text-left text-xs font-bold uppercase tracking-wider">
+            <tr>
+              <th scope="col" className="px-4 py-2">Mes</th>
+              <th scope="col" className="px-4 py-2">A tiempo</th>
+              <th scope="col" className="px-4 py-2">Más de 48 h</th>
+              <th scope="col" className="px-4 py-2">Medidas</th>
+              <th scope="col" className="px-4 py-2">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...meses].reverse().map((m) => (
+              <tr key={m.mes} className="border-t" data-testid={`respuesta-${m.mes}`}>
+                <th scope="row" className="px-4 py-2 text-left font-semibold">{nombreMes(m.mes)}</th>
+                {m.aTiempo === null || m.tarde === null ? (
+                  <td colSpan={4} className="px-4 py-2 italic text-unal-gris-oscuro">Sin datos</td>
+                ) : (
+                  <>
+                    <td className="px-4 py-2 font-semibold">{m.aTiempo.toLocaleString('es-CO')} %</td>
+                    <td className="px-4 py-2">{m.tarde.toLocaleString('es-CO')} %</td>
+                    <td className="px-4 py-2">{m.medidas}</td>
+                    <td className="px-4 py-2">
+                      <span className="flex flex-wrap gap-3">
+                        {m.aTiempo >= meta ? <Badge tone="verde">Meta alcanzada</Badge> : <Badge tone="gris">Bajo la meta</Badge>}
+                        {m.alerta && <Badge tone="rojo">Alerta KRI 1</Badge>}
+                      </span>
+                    </td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
 export default function Tablero() {
   const k = useIndicadores()
   const { actual, anterior, variacion, bajoMeta, verificadas, pctVerif, viejas, sinAut, pctAut } = k
@@ -139,6 +195,7 @@ export default function Tablero() {
           )}
         </section>
       </div>
+      <TiempoDeRespuesta />
     </div>
   )
 }

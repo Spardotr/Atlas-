@@ -18,6 +18,24 @@ def find_active_by_email(conn: Connection, email: str) -> dict[str, Any] | None:
     ).fetchone()
 
 
+def id_of_active_email(conn: Connection, email: str) -> UUID | None:
+    row = conn.execute("SELECT id FROM app_user WHERE email = %s AND deleted_at IS NULL", (email,)).fetchone()
+    return row["id"] if row else None
+
+
+def is_confirmed(conn: Connection, email: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM app_user WHERE email = %s AND deleted_at IS NULL AND email_confirmed_at IS NOT NULL", (email,)
+    ).fetchone()
+    return row is not None
+
+
+def confirm_email(conn: Connection, user_id: UUID, *, at: datetime) -> None:
+    conn.execute(
+        "UPDATE app_user SET email_confirmed_at = %s WHERE id = %s AND email_confirmed_at IS NULL", (at, user_id)
+    )
+
+
 def find_active(conn: Connection, user_id: UUID) -> dict[str, Any] | None:
     return conn.execute(
         f"SELECT {COLUMNS} FROM app_user WHERE id = %s AND deleted_at IS NULL", (user_id,)
@@ -72,7 +90,8 @@ def anonymize(conn: Connection, user_id: UUID, *, at: datetime) -> None:
     conn.execute(
         """
         UPDATE app_user
-        SET email = NULL, full_name = NULL, program = NULL, semester = NULL, deleted_at = %s
+        SET email = NULL, full_name = NULL, program = NULL, semester = NULL, email_confirmed_at = NULL,
+            deleted_at = %s
         WHERE id = %s
         """,
         (at, user_id),

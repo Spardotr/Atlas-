@@ -12,7 +12,7 @@ export default function DirectorPanel() {
   if (!s) return <NoPermiso />
   const propias = postulaciones.filter((p) => p.semilleroId === s.id)
   const nuevas = propias.filter((p) => p.estado === 'Enviada' && !p.revisada).length
-  const pendientes = propias.filter((p) => p.estado === 'Enviada').length
+  const pendientes = propias.filter((p) => p.estado === 'Enviada' || p.estado === 'En revisión').length
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">

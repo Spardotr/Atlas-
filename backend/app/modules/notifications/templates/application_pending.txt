@@ -1,0 +1,6 @@
+Tu postulación {{ number }} al semillero {{ seedbed_name }} sigue en revisión: el director todavía no ha respondido.
+
+Cuando haya una decisión te escribimos. Mientras tanto, puedes ver su estado en «Mis postulaciones»:
+{{ link }}
+
+— Atlas · Facultad de Ingeniería, Universidad Nacional de Colombia

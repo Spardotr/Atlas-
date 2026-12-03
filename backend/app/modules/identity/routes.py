@@ -9,6 +9,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from flask import Blueprint, redirect, request, session
 from werkzeug.wrappers import Response
 
+from app.config import ANY_ACCOUNT
 from app.container import container
 from app.modules.identity.providers import IdentityProviderError, VerifiedIdentity
 from app.shared.auth import Actor, login_required, session_picture, sign_in_session, sign_out_session
@@ -22,6 +23,7 @@ bp = Blueprint("identity", __name__)
 NEXT_KEY = "login_next"
 FAILURES_KEY = "login_failures"
 FAILURES_FOR_HELP = 3
+DEV_LOGIN_NOT_ALLOWED = "Sin Google solo puedes entrar con las cuentas de demostración."
 
 
 def safe_next(value: str | None) -> str:
@@ -62,7 +64,7 @@ def callback() -> Response:
         return _login_failed(next_path, "login_failed")
     try:
         identity = services.identity_provider.fetch_identity()
-        actor = services.identity.sign_in(identity)
+        actor = services.identity.sign_in(identity, confirms_email=True)
     except IdentityProviderError as error:
         logger.info("Sign-in failed at the provider (%s)", error)
         return _login_failed(next_path, "access_denied" if str(error) == "access_denied" else "login_failed")
@@ -74,7 +76,8 @@ def callback() -> Response:
 
 @bp.post("/auth/dev-login")
 def dev_login() -> dict[str, Any]:
-    """Local development only: sign in as any institutional email, without Google."""
+    """Sign in without Google, as one of the demo accounts. DEV_LOGIN_EMAILS=* (local development)
+    accepts any institutional email."""
     services = container()
     if not services.config.dev_login_enabled:
         raise NotFound()
@@ -83,8 +86,13 @@ def dev_login() -> dict[str, Any]:
     email = str(payload.get("email") or "").strip().lower()
     if "@" not in email:
         raise ValidationFailed("Escribe tu correo institucional.", code="required", field="email")
+    allowed = services.config.dev_login_emails
+    institutional = email.endswith("@" + services.config.allowed_email_domain)
+    if institutional and ANY_ACCOUNT not in allowed and email not in allowed:
+        raise PermissionDenied(DEV_LOGIN_NOT_ALLOWED, code="dev_login_not_allowed")
     identity = VerifiedIdentity(email=email, full_name=None, email_verified=True, hosted_domain=email.rpartition("@")[2])
-    actor = services.identity.sign_in(identity)
+    # Nobody proved to own this address.
+    actor = services.identity.sign_in(identity, confirms_email=False)
     sign_in_session(actor.id)
     return _me(actor)
 

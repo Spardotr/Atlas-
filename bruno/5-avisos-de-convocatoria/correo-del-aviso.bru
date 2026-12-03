@@ -12,7 +12,7 @@ get {
 
 script:pre-request {
   // The worker sends the outbox every few seconds: wait up to 15 s for this email in Mailpit.
-  // Environments without Mailpit (no mailpitUrl, such as pruebas) skip this check.
+  // Environments without Mailpit (no mailpitUrl) skip this check.
   const mailpit = bru.getEnvVar("mailpitUrl");
   if (!mailpit) {
     bru.runner.skipRequest();

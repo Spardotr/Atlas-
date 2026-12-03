@@ -4,7 +4,7 @@ import pytest
 from flask import session
 
 from app import create_app
-from app.config import Config, ConfigError
+from app.config import DEMO_ACCOUNTS, Config, ConfigError
 
 
 def test_config_requires_database_url():
@@ -94,3 +94,19 @@ def test_config_never_prints_secrets():
 
     assert config.resend_api_key == "s3cr3t-resend"
     assert "s3cr3t" not in repr(config)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(None, DEMO_ACCOUNTS), ("", DEMO_ACCOUNTS), ("*", {"*"}), (" Ana@unal.edu.co ,", {"ana@unal.edu.co"})],
+)
+def test_dev_login_is_for_the_demo_accounts_unless_configured(value, expected):
+    env = {"DATABASE_URL": "postgresql://x"} | ({} if value is None else {"DEV_LOGIN_EMAILS": value})
+
+    assert Config.from_env(env).dev_login_emails == expected
+
+
+def test_the_demo_accounts_are_the_ones_the_seeds_describe():
+    from seeds import demo
+
+    assert all(account in demo.__doc__ for account in DEMO_ACCOUNTS)

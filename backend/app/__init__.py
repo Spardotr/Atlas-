@@ -9,7 +9,7 @@ from flask import Blueprint, Flask
 
 from app import health
 from app.api_docs import routes as api_docs_routes
-from app.config import Config, ConfigError
+from app.config import ANY_ACCOUNT, Config, ConfigError
 from app.container import build_container
 from app.modules.applications import routes as applications_routes
 from app.modules.calls import routes as calls_routes
@@ -68,7 +68,10 @@ def create_app(
     services.identity_provider = identity_provider or _google_provider(app, config)
     app.extensions["atlas"] = services
     if config.dev_login_enabled:
-        logger.warning("DEV_LOGIN_ENABLED is on: anyone can sign in as any institutional email. Local use only.")
+        logger.warning(
+            "DEV_LOGIN_ENABLED is on: anyone can sign in as %s",
+            "any institutional email. Local use only" if ANY_ACCOUNT in config.dev_login_emails else "a demo account",
+        )
 
     register_error_handlers(app)
 

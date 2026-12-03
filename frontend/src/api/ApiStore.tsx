@@ -158,7 +158,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
         toast(`Bienvenido/a, ${nueva!.nombre}`)
         return { ok: true, role: nueva!.role as Role }
       } catch (e) {
-        if (e instanceof ApiError && e.status === 403) return { ok: false, error: 'dominio' }
+        if (e instanceof ApiError && e.status === 403 && e.code !== 'dev_login_not_allowed') return { ok: false, error: 'dominio' }
         avisarError(e)
         return { ok: false }
       }

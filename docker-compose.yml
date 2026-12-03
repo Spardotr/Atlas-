@@ -14,6 +14,7 @@ x-backend-env: &backend-env
   # The app at :8080 (frontend service). Links in emails point here.
   PUBLIC_BASE_URL: http://localhost:8080
   DEV_LOGIN_ENABLED: "true"
+  DEV_LOGIN_EMAILS: "*"
   API_DOCS_ENABLED: "true"
   PROFILE_PICTURE_ENABLED: "true"
   VICE_DEAN_EMAILS: vicedecanatura.demo@unal.edu.co

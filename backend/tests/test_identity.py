@@ -9,7 +9,7 @@ from flask import redirect
 from app import create_app
 from app.modules.identity.providers import IdentityProviderError, VerifiedIdentity
 from app.modules.identity.providers.google import identity_from_claims
-from tests.factories import VALID_FORM, insert_call, insert_seedbed, make_director, make_student, sign_in
+from tests.factories import VALID_FORM, insert_call, insert_seedbed, insert_user, make_director, make_student, sign_in
 
 
 class StubProvider:
@@ -254,12 +254,43 @@ def test_dev_login_does_not_exist_unless_enabled(client):
 
 
 def test_dev_login_applies_the_same_domain_rules(config, db, clock):
-    client = create_app(replace(config, dev_login_enabled=True), database=db, clock=clock).test_client()
+    anyone = replace(config, dev_login_enabled=True, dev_login_emails=frozenset({"*"}))
+    client = create_app(anyone, database=db, clock=clock).test_client()
 
     assert client.post("/api/v1/auth/dev-login", json={"email": "ana@gmail.com"}).status_code == 403
     response = client.post("/api/v1/auth/dev-login", json={"email": "Ana@unal.edu.co"})
     assert response.status_code == 200
     assert client.get("/api/v1/me").get_json()["email"] == "ana@unal.edu.co"
+
+
+def test_dev_login_only_accepts_the_demo_accounts_by_default(config, db, clock, conn):
+    """Nobody can enter as someone else, even where it is enabled."""
+    client = create_app(replace(config, dev_login_enabled=True), database=db, clock=clock).test_client()
+    insert_user(conn, email="ana.perez@unal.edu.co", full_name="Ana Pérez")
+    path = "/api/v1/auth/dev-login"
+
+    for email in ("ana.perez@unal.edu.co", "ANA.PEREZ@unal.edu.co", "nueva@unal.edu.co", "vicedecanatura@unal.edu.co"):
+        response = client.post(path, json={"email": email})
+        assert (response.status_code, response.get_json()["code"]) == (403, "dev_login_not_allowed")
+    assert client.get("/api/v1/me").status_code == 401
+    assert client.post(path, json={"email": "Estudiante.Demo@unal.edu.co"}).status_code == 200
+    assert client.get("/api/v1/me").get_json()["email"] == "estudiante.demo@unal.edu.co"
+
+
+def test_only_google_confirms_that_the_address_belongs_to_the_person(client, config, db, clock, provider, conn):
+    def confirmed(email):
+        return conn.execute("SELECT email_confirmed_at FROM app_user WHERE email = %s", (email,)).fetchone()["email_confirmed_at"]
+
+    _sign_in_with(client, provider, institutional())
+    first = clock.now()
+    assert confirmed("ana.perez@unal.edu.co") == first
+    clock.set(first.replace(hour=20))
+    _sign_in_with(client, provider, institutional())
+    assert confirmed("ana.perez@unal.edu.co") == first, "the first confirmation is kept"
+
+    local = create_app(replace(config, dev_login_enabled=True), database=db, clock=clock).test_client()
+    local.post("/api/v1/auth/dev-login", json={"email": "estudiante.demo@unal.edu.co"})
+    assert confirmed("estudiante.demo@unal.edu.co") is None
 
 
 # HU-15 -----------------------------------------------------------------------------------------

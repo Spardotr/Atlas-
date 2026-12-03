@@ -59,19 +59,21 @@ def build_sender(config: Config) -> EmailSender:
     )
 
 
-def build_recipient_policy(config: Config) -> RecipientPolicy:
+def build_recipient_policy(config: Config, services: Container) -> RecipientPolicy:
     # Mailpit captures everything and takes no credentials. Any other server may reach real people,
     # so it obeys EMAIL_RECIPIENT_MODE like Resend does.
     if config.email_backend == "smtp" and not config.smtp_user:
         return RecipientPolicy(allow_all=True)
     return RecipientPolicy(
-        allow_all=config.email_recipient_mode == "all", allowed=config.email_allowed_recipients
+        allow_all=config.email_recipient_mode == "all",
+        allowed=config.email_allowed_recipients,
+        is_confirmed=services.identity.is_email_confirmed if config.email_recipient_mode == "confirmed" else None,
     )
 
 
 def build_dispatcher(config: Config, services: Container) -> OutboxDispatcher:
-    policy = build_recipient_policy(config)
-    if not policy.allow_all and not policy.allowed:
+    policy = build_recipient_policy(config, services)
+    if config.email_recipient_mode == "allowlist" and not policy.allow_all and not policy.allowed:
         logger.warning("EMAIL_ALLOWED_RECIPIENTS is empty: every email will be skipped")
     return OutboxDispatcher(
         services.db,
@@ -134,7 +136,10 @@ def main() -> int:
         for signum in (signal.SIGTERM, signal.SIGINT):
             signal.signal(signum, lambda *_: stop.set())
         logger.info(
-            "Notifications worker started (%s, polling every %.0f s)", config.email_backend, config.worker_poll_seconds
+            "Notifications worker started (%s, recipients: %s, polling every %.0f s)",
+            config.email_backend,
+            config.email_recipient_mode if config.email_backend != "smtp" else "Mailpit",
+            config.worker_poll_seconds,
         )
         run(dispatcher, stop, config.worker_poll_seconds, build_tasks(services))
         logger.info("Notifications worker stopped")

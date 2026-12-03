@@ -70,13 +70,21 @@ class NotificationService:
 
 @dataclass(frozen=True)
 class RecipientPolicy:
-    """Who may receive email in this environment. The default lets nobody receive anything."""
+    """Who may receive email in this environment. The default lets nobody receive anything.
+
+    `is_confirmed` adds the people who signed in with Google, and leaves out every address that
+    nobody proved to own.
+    """
 
     allow_all: bool = False
     allowed: frozenset[str] = frozenset()
+    is_confirmed: Callable[[str], bool] | None = None
 
     def allows(self, recipient: str) -> bool:
-        return self.allow_all or recipient.lower() in self.allowed
+        address = recipient.lower()
+        if self.allow_all or address in self.allowed:
+            return True
+        return self.is_confirmed is not None and self.is_confirmed(address)
 
 
 class OutboxDispatcher:

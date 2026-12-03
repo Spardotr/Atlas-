@@ -8,10 +8,10 @@ docs {
 
   Correr todo en consola, desde esta carpeta:
 
-      npx @usebruno/cli@4.4.0 run -r --env local     # la app local (docker compose)
-      npx @usebruno/cli@4.4.0 run -r --env pruebas   # el ambiente de Pruebas en Railway
+      npx @usebruno/cli@4.4.0 run -r --env local
 
-  En `pruebas` no hay Mailpit: las revisiones de correos se saltan.
+  Es para la app local: crea estudiantes nuevos con el ingreso de desarrollo, que en los demás ambientes
+  solo acepta las cuentas de demostración. En un ambiente sin Mailpit, las revisiones de correos se saltan.
 
   En la app de Bruno: abrir la carpeta `bruno/`, elegir el ambiente `local` y usar *Run* sobre la
   colección. Bruno guarda la cookie de sesión entre solicitudes, igual que el navegador.

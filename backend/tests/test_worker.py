@@ -18,7 +18,7 @@ from app.modules.notifications.worker import (
     run,
     run_due_tasks,
 )
-from tests.factories import insert_consent, make_student
+from tests.factories import insert_consent, insert_seedbed, insert_user, make_student, sign_in
 
 
 def test_phase9_the_backend_is_chosen_by_configuration(config):
@@ -42,27 +42,60 @@ def test_phase9_the_worker_does_not_start_half_configured(config, values, missin
         build_sender(replace(config, **values))
 
 
-def test_phase9_resend_reaches_nobody_by_default(config):
-    policy = build_recipient_policy(replace(config, email_backend="resend"))
+@pytest.fixture
+def policy_for(config, db, clock):
+    def _build(**values):
+        changed = replace(config, **values)
+        return build_recipient_policy(changed, build_container(changed, db, clock))
+
+    return _build
+
+
+def test_phase9_resend_reaches_nobody_by_default(policy_for):
+    policy = policy_for(email_backend="resend")
 
     assert not policy.allows("aroa17@unal.edu.co")
 
 
-def test_phase9_resend_reaches_the_list_or_everyone_when_configured(config):
-    listed = replace(config, email_backend="resend", email_allowed_recipients=frozenset({"equipo@unal.edu.co"}))
-    everyone = replace(config, email_backend="resend", email_recipient_mode="all")
+def test_phase9_resend_reaches_the_list_or_everyone_when_configured(policy_for):
+    listed = policy_for(email_backend="resend", email_allowed_recipients=frozenset({"equipo@unal.edu.co"}))
+    everyone = policy_for(email_backend="resend", email_recipient_mode="all")
 
-    assert build_recipient_policy(listed).allows("equipo@unal.edu.co")
-    assert not build_recipient_policy(listed).allows("aroa17@unal.edu.co")
-    assert build_recipient_policy(everyone).allows("aroa17@unal.edu.co")
+    assert listed.allows("equipo@unal.edu.co")
+    assert not listed.allows("aroa17@unal.edu.co")
+    assert everyone.allows("aroa17@unal.edu.co")
 
 
-def test_phase9_mailpit_captures_everything_but_a_real_smtp_server_obeys_the_list(config):
-    mailpit = replace(config, smtp_host="mailpit", smtp_from="a@x.org")
-    real = replace(mailpit, smtp_host="smtp.example.org", smtp_user="atlas")
+def test_phase9_mailpit_captures_everything_but_a_real_smtp_server_obeys_the_list(policy_for):
+    mailpit = {"smtp_host": "mailpit", "smtp_from": "a@x.org"}
 
-    assert build_recipient_policy(mailpit).allows("director.demo@unal.edu.co")
-    assert not build_recipient_policy(real).allows("director.demo@unal.edu.co")
+    assert policy_for(**mailpit).allows("director.demo@unal.edu.co")
+    assert not policy_for(**mailpit, smtp_user="atlas").allows("director.demo@unal.edu.co")
+
+
+def test_phase9_confirmed_mode_reaches_whoever_signed_in_with_google_and_nobody_else(policy_for, conn, clock):
+    policy = policy_for(
+        email_backend="resend",
+        email_recipient_mode="confirmed",
+        email_allowed_recipients=frozenset({"equipo@unal.edu.co"}),
+    )
+    insert_user(conn, email="ana.perez@unal.edu.co", email_confirmed_at=clock.now())
+    insert_user(conn, email="inventada@unal.edu.co")  # demo data, or signed in without Google
+    insert_seedbed(conn, director_email="aroa17@unal.edu.co")
+
+    assert policy.allows("ana.perez@unal.edu.co") and policy.allows("Ana.Perez@unal.edu.co")
+    assert policy.allows("equipo@unal.edu.co"), "the list still counts"
+    for address in ("inventada@unal.edu.co", "aroa17@unal.edu.co", "nadie@unal.edu.co", "ana.perez@gmail.com"):
+        assert not policy.allows(address)
+
+
+def test_phase9_a_deleted_profile_is_no_longer_a_confirmed_recipient(policy_for, app, conn, clock):
+    policy = policy_for(email_backend="resend", email_recipient_mode="confirmed")
+    student = make_student(conn, email="ana.perez@unal.edu.co", email_confirmed_at=clock.now())
+
+    sign_in(app.test_client(), student["id"]).delete("/api/v1/me")
+
+    assert not policy.allows("ana.perez@unal.edu.co")
 
 
 def test_hu36_the_worker_asks_for_the_current_notices_consent(config, db, clock, conn):

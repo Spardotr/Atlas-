@@ -1,6 +1,9 @@
 # Frontend service (Railway and `docker compose up`).
 # PORT is set by Railway. BACKEND_URL is the backend's private address, for example
 # http://backend.railway.internal:8000 (Railway) or http://backend:8000 (docker compose).
+# CANONICAL_HOST (optional) is the domain people use, for example atlasunal.co. Requests that
+# arrive with any other host, such as the domain Railway generates, are redirected to it.
+# Unset in docker compose: nothing is redirected.
 {
 	admin off
 	# TLS ends at Railway's edge; trust the X-Forwarded-* headers it adds.
@@ -11,6 +14,10 @@
 }
 
 :{$PORT:8080} {
+	# Railway's healthchecks use the host healthcheck.railway.app: never redirect them.
+	@other_host expression `{env.CANONICAL_HOST} != "" && {host} != {env.CANONICAL_HOST} && {host} != "healthcheck.railway.app"`
+	redir @other_host https://{env.CANONICAL_HOST}{uri} permanent
+
 	encode zstd gzip
 
 	header {

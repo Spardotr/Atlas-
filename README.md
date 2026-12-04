@@ -26,7 +26,8 @@ Bogotá, Colombia
 
 | Recurso | Enlace |
 | --- | --- |
-| Aplicación (Pruebas, con datos de demostración) | [atlasunal.co](https://atlasunal.co) |
+| Frontend en Pruebas (con datos de demostración) | [atlasunal.co](https://atlasunal.co) |
+| Swagger de la API en Pruebas | [atlasunal.co/api/v1/docs](https://atlasunal.co/api/v1/docs) |
 | Prototipo del Hito 2 (datos simulados) | [atlas-sisinfo.vercel.app](https://atlas-sisinfo.vercel.app) |
 | Informe del Hito 2 | [README-hito2.md](README-hito2.md) |
 
@@ -47,67 +48,67 @@ Bogotá, Colombia
 
 ## 2. Manual de mantenimiento y operación (DevOps Lite)
 
-Esto es para quien le toque mantener Atlas o seguir construyéndolo. Hoy corre en Railway, en el ambiente de Pruebas, con las 22 historias Must, siete Should, TH-01, TH-02 y TH-04 funcionando. UAT todavía no existe. Los detalles finos (alcance, criterios de aceptación, esquema) están en [CLAUDE.md](CLAUDE.md), y el contrato de la API, en [openapi.yaml](backend/app/api_docs/openapi.yaml).
-
 ### 2.1 Stack tecnológico
 
-| Herramienta | Por qué la usamos |
+| Herramienta | Justificación |
 | --- | --- |
-| React, TypeScript y Vite | Era el prototipo del Hito 2 y lo reutilizamos tal cual. Las pantallas no saben si los datos son simulados o vienen de la API. |
-| Caddy | Sirve el frontend y le pasa `/api` al backend. Todo sale de un mismo dominio: sin CORS, y la cookie de sesión es del mismo sitio. |
-| Flask y Gunicorn | Livianos, sin ORM impuesto, y el equipo ya sabía Python. |
-| psycopg 3 y SQL a mano | Postularse, decidir o borrar un perfil tocan varias tablas. Queríamos ver cada transacción completa. |
-| PostgreSQL | Los índices parciales, `unaccent`, los triggers y las vistas cargan buena parte de las reglas. |
-| Google (OpenID Connect) | Se entra con la cuenta @unal.edu.co. Atlas nunca ve una contraseña. |
-| Resend | Railway bloquea el SMTP saliente en sus planes más baratos. Resend va por HTTPS, y su `Idempotency-Key` evita correos repetidos. En local, Mailpit atrapa todo. |
-| Bandeja de salida y worker | El correo se guarda en la misma transacción que el cambio: no se pierde ni sale de más. Sin Redis ni cron. |
-| Railway y Docker | Los cuatro servicios viven en un proyecto con red privada, con los mismos contenedores que corren en local. |
-| GitHub Actions | Prueba cada PR y despliega al fusionar en `main`. |
-| pytest, Vitest y Bruno | Las reglas viven en SQL, así que el backend se prueba contra PostgreSQL real. Bruno recorre el flujo completo. |
+| React, TypeScript y Vite | Permitieron reutilizar el prototipo del Hito 2 sin reescribirlo. Las pantallas consumen una sola interfaz de datos, con una fuente simulada y otra conectada a la API. |
+| Caddy | Sirve el frontend y reenvía `/api` al backend. Al operar bajo un solo dominio, no se requiere CORS y la cookie de sesión es del mismo sitio. |
+| Flask y Gunicorn | Flask es ligero y no impone un ORM, y el equipo ya dominaba Python. Gunicorn es el servidor de producción. |
+| psycopg 3 con SQL explícito | Las operaciones críticas (postulación, decisión y eliminación de perfil) afectan varias tablas y requieren transacciones controladas. |
+| PostgreSQL | Sus índices parciales, `unaccent`, triggers y vistas implementan buena parte de las reglas del negocio. |
+| Google (OpenID Connect) | El acceso usa la cuenta institucional @unal.edu.co; Atlas no almacena contraseñas. |
+| Resend | Railway bloquea el SMTP saliente en sus planes de menor costo. Resend opera por HTTPS y su `Idempotency-Key` evita envíos duplicados. En local se usa Mailpit. |
+| Bandeja de salida y worker | El correo se registra en la misma transacción que el cambio que lo origina, por lo que no se pierde ni se duplica. No requiere Redis ni cron. |
+| Railway y Docker | Los cuatro servicios comparten un proyecto con red privada y usan los mismos contenedores que el entorno local. |
+| GitHub Actions | Ejecuta las pruebas en cada pull request y despliega al fusionar en `main`. |
+| pytest, Vitest y Bruno | Las reglas residen en SQL, por lo que el backend se prueba contra PostgreSQL real. Bruno valida el flujo completo. |
 
-A cambio dependemos de Railway, Google y Resend, y el plan gratis de Resend da 100 correos al día y 3.000 al mes.
+Las dependencias asumidas son Railway, Google y Resend; el plan gratuito de Resend admite 100 correos diarios y 3.000 mensuales.
 
-Frente al [Módulo IV](docs/modulo-4-persistencia.md#431-decisiones-y-compromisos) cambió poco. El correo terminó en Resend por el bloqueo de SMTP. Los indicadores quedaron como vistas normales, sin refresco nocturno, porque el volumen es pequeño. Y le pusimos frenos a Pruebas: sin Google solo entran las cuentas de demostración, y los correos solo salen a quien ya entró con Google. Los datos de prueba traen correos @unal.edu.co inventados que podrían ser de alguien real.
+Respecto al [Módulo IV](docs/modulo-4-persistencia.md#431-decisiones-y-compromisos), los cambios fueron menores. El correo se envía con Resend debido al bloqueo de SMTP. Los indicadores se calculan con vistas convencionales, sin actualización nocturna, dado el bajo volumen. En Pruebas, el ingreso sin Google se limita a las cuentas de demostración y los correos solo se envían a usuarios que ingresaron con Google, porque los datos de demostración contienen direcciones @unal.edu.co ficticias que podrían pertenecer a personas reales.
 
 ### 2.2 Documentación técnica
 
 <img src="./docs/img/deployment-architecture.png" alt="Arquitectura de despliegue de Atlas: frontend, backend, worker y PostgreSQL en Railway, con Google, Resend y GitHub Actions" width="760" />
 
-Es un monolito modular. El backend tiene ocho módulos, cada uno con rutas, servicio y repositorio, y cada uno dueño de sus tablas. Entre módulos solo se habla por el servicio, y `backend/tests/test_architecture.py` avisa si alguien se salta esa regla. El worker es el mismo código del backend con otro comando de inicio. Los módulos están en `backend/app/modules/`, las migraciones en `backend/migrations/`, el frontend en `frontend/` y la colección de Bruno en `bruno/`.
+Atlas es un monolito modular. El backend se compone de ocho módulos con tres capas (rutas, servicio y repositorio); cada módulo es dueño de sus tablas y solo se comunica con otros a través de su servicio, regla que verifica `backend/tests/test_architecture.py`. El worker comparte el código del backend y se ejecuta con otro comando de inicio. Los módulos están en `backend/app/modules/`, las migraciones en `backend/migrations/`, el frontend en `frontend/` y la colección de Bruno en `bruno/`.
 
-**En local.**
+**Entorno local.**
 
 ```bash
 docker compose up --build
 ```
 
-Con eso queda la app en http://localhost:8080, igual que en Railway. Swagger está en `/api/v1/docs`, los correos caen en Mailpit (http://localhost:8025) y las cuentas de demostración aparecen en el panel *Modo evaluación*. Para el frontend con recarga en caliente, `npm install && npm run dev:api` dentro de `frontend/`. Google en local pide `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en un `.env`, y la URL `http://localhost:8080/api/v1/auth/callback` registrada en el cliente OAuth. `docker compose down -v` borra la base si quieres empezar de cero.
+El comando levanta la aplicación en http://localhost:8080, de la misma forma que en Railway. Swagger está disponible en `/api/v1/docs`, los correos se capturan en Mailpit (http://localhost:8025) y las cuentas de demostración se encuentran en el panel *Modo evaluación*. El frontend con recarga en caliente se ejecuta con `npm install && npm run dev:api` en `frontend/`. Para usar Google en local se requieren `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en un archivo `.env`, y la URL `http://localhost:8080/api/v1/auth/callback` registrada en el cliente OAuth. `docker compose down -v` elimina la base local.
 
 **Pruebas.**
 
 ```bash
 docker compose run --rm backend pytest                  # backend, contra PostgreSQL real
 cd frontend && npm test                                 # frontend
-cd bruno && npx @usebruno/cli@4.4.0 run -r --env local  # flujo completo, con la app arriba
+cd bruno && npx @usebruno/cli@4.4.0 run -r --env local  # flujo completo, con la aplicación en ejecución
 ```
 
-Cada criterio de aceptación tiene su prueba, con el ID de la historia en el nombre. CI corre backend y frontend en cada PR, y ninguna prueba le habla a Resend de verdad.
+Cada criterio de aceptación tiene una prueba con el ID de la historia en su nombre. GitHub Actions ejecuta las pruebas del backend y del frontend en cada pull request, y ninguna prueba invoca la API real de Resend.
 
-**Despliegue.** En Railway viven cuatro servicios: `frontend` (el único público, en atlasunal.co), `backend`, `worker` y `postgres`. Cuando algo llega a `main` y las pruebas pasan, GitHub Actions sube solo lo que cambió, el backend primero. Las migraciones corren solas cuando arranca el backend. En local los correos se quedan en Mailpit, en Pruebas salen de verdad pero solo a quien entró con Google, y en UAT saldrán a todos.
+**Despliegue.** Railway aloja cuatro servicios: `frontend` (el único con dominio público, atlasunal.co), `backend`, `worker` y `postgres`. Al fusionar en `main`, si las pruebas pasan, GitHub Actions despliega solo los servicios modificados, comenzando por el backend. Las migraciones se aplican al arrancar el backend. Los correos se capturan en Mailpit en local, se envían en Pruebas solo a usuarios que ingresaron con Google y, en UAT, se enviarán a todos los destinatarios.
 
-Las variables del backend y del worker están explicadas en [.env.example](.env.example); las del frontend, en el [Caddyfile](frontend/Caddyfile). Tres no se pueden olvidar. `PUBLIC_BASE_URL` tiene que ser el dominio que usa la gente, porque con ella se arma la vuelta desde Google. `CANONICAL_HOST` manda cualquier otro dominio a ese. Y `RESEND_API_KEY` solo vive en el worker, sellada. Si un día cambia el dominio, primero va la nueva URL de retorno en Google y después esas variables; al revés, el ingreso se cae un rato.
+Las variables del backend y del worker se documentan en [.env.example](.env.example); las del frontend, en el [Caddyfile](frontend/Caddyfile). Tres son críticas: `PUBLIC_BASE_URL` debe coincidir con el dominio público, porque con ella se construye la URL de retorno de Google; `CANONICAL_HOST` redirige cualquier otro dominio al oficial, y `RESEND_API_KEY` existe solo en el worker, como variable sellada. Un cambio de dominio exige registrar primero la nueva URL de retorno en Google y luego actualizar esas variables; en el orden inverso, el inicio de sesión falla durante la transición.
 
-**Día a día.** Para saber si está vivo, `https://atlasunal.co/api/v1/health` responde `{"status":"ok","database":"ok"}`. Los logs están en Railway (`railway logs --service backend`, o `worker`) y nunca guardan nombres ni correos. Cada correo es una fila en `outbox_email`, y su estado cuenta qué pasó. `skipped`, en Pruebas, es que el destinatario no ha entrado con Google. `failed` trae el motivo en `last_error`. Y un `pending` que no se mueve casi siempre es el worker caído o la cuota de Resend agotada.
+**Operación.** El estado del sistema se verifica en `https://atlasunal.co/api/v1/health`, que responde `{"status":"ok","database":"ok"}`. Los logs se consultan en Railway (`railway logs --service backend` o `worker`) y no contienen nombres ni correos. Cada correo es una fila de `outbox_email` cuyo estado indica el resultado: `skipped`, en Pruebas, significa que el destinatario no ha ingresado con Google; `failed` registra el motivo en `last_error`, y un `pending` persistente suele indicar que el worker está detenido o que se agotó la cuota de Resend.
 
-El esquema cambia con una migración nueva en `backend/migrations/`, siempre por PR. Una migración que ya se aplicó no se edita, porque el backend deja de arrancar; se corrige con otra. Las fichas se cargan con el CSV de TH-01 ([formato](backend/app/modules/imports/__init__.py)) desde Swagger, con una cuenta de Vicedecanatura. Ese rol se da con `VICE_DEAN_EMAILS`, y la persona vuelve a entrar. Los datos reales van a UAT, nunca a Pruebas.
+Los cambios de esquema se hacen con una migración nueva en `backend/migrations/`, siempre mediante pull request. Una migración aplicada no se modifica, porque el backend no arranca si cambia su checksum; las correcciones van en una migración nueva. Las fichas se cargan con el CSV de TH-01 ([formato](backend/app/modules/imports/__init__.py)) desde Swagger, con una cuenta de Vicedecanatura; ese rol se asigna con `VICE_DEAN_EMAILS` y se aplica en el siguiente inicio de sesión. Los datos reales se cargan en UAT, nunca en Pruebas.
 
-Los sustos más comunes son dos. Un 502 en `/api` es el backend caído o un frontend que se desplegó antes que él; `railway service redeploy --service frontend` lo arregla. Un `redirect_uri_mismatch` de Google es que falta la URL de retorno en el cliente OAuth. Si un despliegue sale mal, Railway deja volver a uno reciente con *Rollback*, pero las migraciones no se devuelven.
+Los incidentes más frecuentes son dos. Un error 502 en `/api` indica que el backend está detenido o que el frontend se desplegó antes que él; se resuelve con `railway service redeploy --service frontend`. Un `redirect_uri_mismatch` de Google indica que falta la URL de retorno en el cliente OAuth. Ante un despliegue defectuoso, Railway permite volver a uno reciente con *Rollback*; las migraciones no se revierten.
 
-**Seguridad.** Los secretos viven en Railway o en tu `.env`, nunca en el repo, y si uno se filtra se revoca y se cambia. Nadie tiene contraseña en Atlas: se entra con Google, y cada ruta revisa rol y propiedad en el servidor. No guardamos datos sensibles, los indicadores son cifras agregadas y los accesos de directores a postulaciones quedan en `audit_event`, que no admite cambios ni borrados.
+**Seguridad.** Los secretos se guardan solo en Railway o en el `.env` local, nunca en el repositorio; un secreto expuesto se revoca y se reemplaza. Atlas no gestiona contraseñas: el acceso es con Google y cada ruta verifica rol y propiedad en el servidor. El sistema no almacena datos sensibles, los indicadores solo muestran cifras agregadas y los accesos de directores a postulaciones quedan en `audit_event`, que no admite cambios ni borrados.
 
-**Lo que sigue.** Una rama y un PR por cambio, commits que nombran la historia (`HU-17: ...`) y rutas nuevas documentadas en `openapi.yaml`. El modo simulado del prototipo no se toca. Si la carga crece, primero se suben `WEB_CONCURRENCY` y `GUNICORN_THREADS`; la API no guarda estado, así que replicarla no pide cambios.
+**Continuidad.** Cada cambio se trabaja en una rama con su pull request, con commits que referencian la historia (`HU-17: ...`) y rutas nuevas documentadas en `openapi.yaml`. El modo simulado del prototipo no se modifica. Ante una mayor carga, el primer ajuste es aumentar `WEB_CONCURRENCY` y `GUNICORN_THREADS`; la API no guarda estado, por lo que admite réplicas sin cambios de código.
 
-Queda ver llegar desde Pruebas los correos de HU-18 y HU-21, sacar la app de Google del modo de prueba y montar UAT. El equipo aún tiene que definir el correo de la Vicedecanatura, el contacto de `/ayuda` y los días de espera de HU-22. Antes de UAT conviene un rol de base de datos que no pueda apagar el trigger de `audit_event`. HU-31, TH-03 y las Could quedaron fuera a propósito.
+Quedan pendientes la verificación en Pruebas de los correos de HU-18 y HU-21, la salida de la aplicación de Google del modo de prueba y la creación de UAT. El equipo debe definir el correo de la Vicedecanatura, el contacto de `/ayuda` y el plazo de HU-22. Antes de UAT se recomienda un rol de base de datos que no pueda desactivar el trigger de `audit_event`. HU-31, TH-03 y las historias Could quedaron fuera del alcance por decisión del equipo.
+
+**Referencias.** Las reglas de implementación (alcance, criterios de aceptación y esquema) están en [CLAUDE.md](CLAUDE.md), y el contrato de la API, en [openapi.yaml](backend/app/api_docs/openapi.yaml).
 
 ---
 

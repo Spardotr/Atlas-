@@ -1,4 +1,4 @@
-[← Índice](../README.md) · [← Módulo IV](modulo-4-persistencia.md)
+[← Índice](../README-hito2.md) · [← Módulo IV](modulo-4-persistencia.md)
 
 # Informe de uso de IA
 
@@ -93,4 +93,4 @@ El equipo usó inteligencia artificial en todas las etapas del hito, siempre con
 
 ---
 
-[← Índice](../README.md) · [← Módulo IV](modulo-4-persistencia.md)
+[← Índice](../README-hito2.md) · [← Módulo IV](modulo-4-persistencia.md)

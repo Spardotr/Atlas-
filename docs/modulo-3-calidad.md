@@ -1,4 +1,4 @@
-[← Índice](../README.md) · [← Módulo II](modulo-2-frontend.md) · [Módulo IV →](modulo-4-persistencia.md)
+[← Índice](../README-hito2.md) · [← Módulo II](modulo-2-frontend.md) · [Módulo IV →](modulo-4-persistencia.md)
 
 # Módulo III: QC de Usabilidad y Accesibilidad
 
@@ -169,4 +169,4 @@ Las correcciones de foco, diálogos, errores, pasos de la postulación y sugeren
 
 ---
 
-[← Índice](../README.md) · [← Módulo II](modulo-2-frontend.md) · [Módulo IV →](modulo-4-persistencia.md)
+[← Índice](../README-hito2.md) · [← Módulo II](modulo-2-frontend.md) · [Módulo IV →](modulo-4-persistencia.md)

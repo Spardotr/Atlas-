@@ -34,7 +34,7 @@ El frontend tiene dos fuentes de datos detrás de la misma interfaz `useStore()`
 
 ## Estructura del repositorio
 
-El frontend vive en `frontend/` y el backend en `backend/`. En la raíz quedan el informe del Hito 2 (`README.md`, `docs/`), `docker-compose.yml` y `vercel.json`.
+El frontend vive en `frontend/` y el backend en `backend/`. En la raíz quedan el `README.md` (su sección 2 es el manual de mantenimiento y operación), el informe del Hito 2 (`README-hito2.md`, `docs/`), `docker-compose.yml` y `vercel.json`. Las secciones 1, 3 y 4 del README las escribe el equipo; la 4 (reflexión del equipo) se escribe sin IA, según los acuerdos de trabajo: no la redactes ni la edites.
 
 ```text
 .

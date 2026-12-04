@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="740" viewBox="0 0 920 740" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif">
+  <!-- Arquitectura de despliegue de Atlas: fuente editable de deployment-architecture.png.
+       El PNG se regenera con Google Chrome en modo headless: captura de 920 x 740 a escala 2. -->
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#A29E97"/>
+    </marker>
+  </defs>
+
+  <rect width="920" height="740" fill="#FFFFFF"/>
+
+  <!-- Título -->
+  <text x="32" y="44" font-size="22" font-weight="700" fill="#1D1D1F">Arquitectura de despliegue de Atlas</text>
+  <text x="32" y="69" font-size="14" fill="#6E6E73">Ambiente de Pruebas en Railway (atlasunal.co). Cada servicio corre en su propio contenedor.</text>
+
+  <!-- Navegador -->
+  <rect x="198" y="96" width="300" height="52" rx="10" fill="#FFFFFF" stroke="#BDB9B3" stroke-width="1.5"/>
+  <text x="348" y="128" font-size="16" font-weight="600" fill="#1D1D1F" text-anchor="middle">Navegador web</text>
+
+  <!-- GitHub Actions -->
+  <rect x="718" y="96" width="180" height="60" rx="10" fill="#FFFFFF" stroke="#BDB9B3" stroke-width="1.5"/>
+  <text x="808" y="121" font-size="15" font-weight="600" fill="#1D1D1F" text-anchor="middle">GitHub Actions</text>
+  <text x="808" y="142" font-size="13" fill="#6E6E73" text-anchor="middle">Pruebas y despliegue</text>
+
+  <!-- Proyecto de Railway -->
+  <rect x="32" y="190" width="632" height="524" rx="12" fill="#F3F2EF" stroke="#C9C6C1" stroke-width="1.5"/>
+  <text x="648" y="216" font-size="15" font-weight="600" fill="#1D1D1F" text-anchor="end">Proyecto de Railway · ambiente Pruebas</text>
+
+  <!-- frontend -->
+  <rect x="64" y="232" width="568" height="62" rx="10" fill="#FBFAF8" stroke="#BDB9B3" stroke-width="1.5"/>
+  <text x="348" y="258" font-size="16" font-weight="600" fill="#1D1D1F" text-anchor="middle">frontend · Caddy</text>
+  <text x="348" y="280" font-size="13" fill="#6E6E73" text-anchor="middle">Sirve el build de React y reenvía /api al backend</text>
+
+  <!-- backend -->
+  <rect x="64" y="334" width="568" height="232" rx="12" fill="#E6EEFB" stroke="#2F6FDB" stroke-width="2.5"/>
+  <text x="84" y="361" font-size="16" font-weight="600" fill="#1D1D1F">backend · API Flask con Gunicorn</text>
+
+  <g font-size="14" text-anchor="middle">
+    <rect x="84" y="376" width="124" height="56" rx="8" fill="#F4F7FD" stroke="#B4C2D8" stroke-width="1.2"/>
+    <text x="146" y="400" font-weight="600" fill="#1D1D1F">identity</text>
+    <text x="146" y="419" font-size="12" fill="#6E6E73">Sesión y roles</text>
+
+    <rect x="218" y="376" width="124" height="56" rx="8" fill="#F4F7FD" stroke="#B4C2D8" stroke-width="1.2"/>
+    <text x="280" y="400" font-weight="600" fill="#1D1D1F">catalog</text>
+    <text x="280" y="419" font-size="12" fill="#6E6E73">Fichas y búsqueda</text>
+
+    <rect x="352" y="376" width="124" height="56" rx="8" fill="#F4F7FD" stroke="#B4C2D8" stroke-width="1.2"/>
+    <text x="414" y="400" font-weight="600" fill="#1D1D1F">calls</text>
+    <text x="414" y="419" font-size="12" fill="#6E6E73">Convocatorias</text>
+
+    <rect x="486" y="376" width="124" height="56" rx="8" fill="#F4F7FD" stroke="#B4C2D8" stroke-width="1.2"/>
+    <text x="548" y="400" font-weight="600" fill="#1D1D1F">applications</text>
+    <text x="548" y="419" font-size="12" fill="#6E6E73">Postulaciones</text>
+
+    <rect x="84" y="442" width="124" height="56" rx="8" fill="#F4F7FD" stroke="#B4C2D8" stroke-width="1.2"/>
+    <text x="146" y="466" font-weight="600" fill="#1D1D1F">privacy</text>
+    <text x="146" y="485" font-size="12" fill="#6E6E73">Datos personales</text>
+
+    <rect x="218" y="442" width="124" height="56" rx="8" fill="#F4F7FD" stroke="#B4C2D8" stroke-width="1.2"/>
+    <text x="280" y="466" font-weight="600" fill="#1D1D1F">notifications</text>
+    <text x="280" y="485" font-size="12" fill="#6E6E73">Bandeja de correos</text>
+
+    <rect x="352" y="442" width="124" height="56" rx="8" fill="#F4F7FD" stroke="#B4C2D8" stroke-width="1.2"/>
+    <text x="414" y="466" font-weight="600" fill="#1D1D1F">metrics</text>
+    <text x="414" y="485" font-size="12" fill="#6E6E73">Indicadores</text>
+
+    <rect x="486" y="442" width="124" height="56" rx="8" fill="#F4F7FD" stroke="#B4C2D8" stroke-width="1.2"/>
+    <text x="548" y="466" font-weight="600" fill="#1D1D1F">imports</text>
+    <text x="548" y="485" font-size="12" fill="#6E6E73">Carga de fichas</text>
+  </g>
+
+  <text x="84" y="526" font-size="12.5" fill="#3D4A5C">Cada módulo tiene rutas, servicio y repositorio, y es dueño de sus tablas.</text>
+  <text x="84" y="545" font-size="12.5" fill="#3D4A5C">Un módulo solo usa a otro a través de su servicio.</text>
+
+  <!-- PostgreSQL -->
+  <rect x="64" y="616" width="252" height="64" rx="10" fill="#FBFAF8" stroke="#BDB9B3" stroke-width="1.5"/>
+  <text x="190" y="643" font-size="16" font-weight="600" fill="#1D1D1F" text-anchor="middle">PostgreSQL 18</text>
+  <text x="190" y="665" font-size="13" fill="#6E6E73" text-anchor="middle">Datos y bandeja de correos</text>
+
+  <!-- worker -->
+  <rect x="380" y="616" width="252" height="64" rx="10" fill="#FBFAF8" stroke="#BDB9B3" stroke-width="1.5"/>
+  <text x="506" y="643" font-size="16" font-weight="600" fill="#1D1D1F" text-anchor="middle">worker</text>
+  <text x="506" y="665" font-size="13" fill="#6E6E73" text-anchor="middle">Correos y tareas horarias</text>
+
+  <!-- Servicios externos -->
+  <rect x="718" y="376" width="180" height="60" rx="10" fill="#FFFFFF" stroke="#BDB9B3" stroke-width="1.5"/>
+  <text x="808" y="401" font-size="15" font-weight="600" fill="#1D1D1F" text-anchor="middle">Google Workspace</text>
+  <text x="808" y="422" font-size="13" fill="#6E6E73" text-anchor="middle">Inicio de sesión</text>
+
+  <rect x="718" y="618" width="180" height="60" rx="10" fill="#FFFFFF" stroke="#BDB9B3" stroke-width="1.5"/>
+  <text x="808" y="643" font-size="15" font-weight="600" fill="#1D1D1F" text-anchor="middle">Resend</text>
+  <text x="808" y="664" font-size="13" fill="#6E6E73" text-anchor="middle">Envío de correos</text>
+
+  <!-- Flechas -->
+  <g stroke="#A29E97" stroke-width="1.6" fill="none" marker-end="url(#arrow)">
+    <path d="M348 148 V 231"/>
+    <path d="M348 294 V 333"/>
+    <path d="M190 566 V 615"/>
+    <path d="M380 648 H 317"/>
+    <path d="M632 406 H 717"/>
+    <path d="M632 648 H 717"/>
+    <path d="M808 156 V 206 H 665"/>
+  </g>
+
+  <!-- Etiquetas de las flechas -->
+  <g font-size="13" fill="#6E6E73">
+    <text x="360" y="178">HTTPS</text>
+    <text x="360" y="319">/api · red privada</text>
+    <text x="202" y="596">SQL</text>
+    <text x="348" y="640" text-anchor="middle">SQL</text>
+    <text x="691" y="397" text-anchor="middle">OIDC</text>
+    <text x="691" y="639" text-anchor="middle">HTTPS</text>
+    <text x="738" y="228" text-anchor="middle">despliega al</text>
+    <text x="738" y="244" text-anchor="middle">fusionar en main</text>
+  </g>
+</svg>

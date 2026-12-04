@@ -1,4 +1,4 @@
-[← Índice](../README.md) · [← Módulo III](modulo-3-calidad.md) · [Informe de uso de IA →](informe-uso-ia.md)
+[← Índice](../README-hito2.md) · [← Módulo III](modulo-3-calidad.md) · [Informe de uso de IA →](informe-uso-ia.md)
 
 # Módulo IV: Persistencia de soporte
 
@@ -264,4 +264,4 @@ Solo se acude a la fuente cuando la copia local venció. Si la fuente no respond
 
 ---
 
-[← Índice](../README.md) · [← Módulo III](modulo-3-calidad.md) · [Informe de uso de IA →](informe-uso-ia.md)
+[← Índice](../README-hito2.md) · [← Módulo III](modulo-3-calidad.md) · [Informe de uso de IA →](informe-uso-ia.md)

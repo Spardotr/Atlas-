@@ -1,4 +1,4 @@
-[← Índice](../README.md) · [Módulo II →](modulo-2-frontend.md)
+[← Índice](../README-hito2.md) · [Módulo II →](modulo-2-frontend.md)
 
 # Módulo I: Prototipo de Alta Fidelidad
 
@@ -92,4 +92,4 @@ Capturas tomadas con el mismo navegador y el mismo tamaño de ventana (1440 × 9
 
 ---
 
-[← Índice](../README.md) · [Módulo II →](modulo-2-frontend.md)
+[← Índice](../README-hito2.md) · [Módulo II →](modulo-2-frontend.md)

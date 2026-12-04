@@ -1,4 +1,4 @@
-[← Índice](../README.md) · [← Módulo I](modulo-1-prototipo.md) · [Módulo III →](modulo-3-calidad.md)
+[← Índice](../README-hito2.md) · [← Módulo I](modulo-1-prototipo.md) · [Módulo III →](modulo-3-calidad.md)
 
 # Módulo II: Arquitectura de Frontend y Componentización
 
@@ -343,4 +343,4 @@ const PASOS = [
 
 ---
 
-[← Índice](../README.md) · [← Módulo I](modulo-1-prototipo.md) · [Módulo III →](modulo-3-calidad.md)
+[← Índice](../README-hito2.md) · [← Módulo I](modulo-1-prototipo.md) · [Módulo III →](modulo-3-calidad.md)

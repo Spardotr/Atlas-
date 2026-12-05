@@ -57,17 +57,17 @@ export function TarjetaSemillero({ s, q = '' }: { s: Semillero; q?: string }) {
     <Link
       to={`/semilleros/${s.id}`}
       state={desde ? { desde } : undefined}
-      className="card block transition-shadow hover:border-unal-verde-oscuro hover:shadow-md focus-visible:ring-2"
+      className="card flex h-[12.5rem] flex-col transition-shadow hover:border-unal-verde-oscuro hover:shadow-md focus-visible:ring-2"
       aria-label={`${s.nombre}, ${s.area}`}
     >
       <div className="flex items-start gap-3">
         {s.logo && <img src={s.logo} alt="" aria-hidden className="h-12 w-12 shrink-0 rounded border bg-white object-contain p-0.5" />}
-        <h3 className="text-lg font-semibold leading-snug">
+        <h3 className="line-clamp-3 text-lg font-semibold leading-snug" title={s.nombre}>
           <Resaltar texto={s.nombre} q={q} />
         </h3>
       </div>
-      <p className="mt-1 text-sm text-unal-gris-oscuro">{s.area}</p>
-      <div className="mt-3">
+      <p className="mt-1 line-clamp-2 text-sm text-unal-gris-oscuro">{s.area}</p>
+      <div className="mt-auto pt-3">
         <BadgeConvocatoria s={s} />
       </div>
     </Link>

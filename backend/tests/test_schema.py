@@ -211,3 +211,19 @@ def test_unaccent_is_available_for_accent_insensitive_search(conn):
     row = conn.execute("SELECT unaccent('Robótica y Energía') AS text").fetchone()
 
     assert row["text"] == "Robotica y Energia"
+
+
+@pytest.mark.parametrize(
+    "area",
+    [
+        "Agroindustria y biosistemas",
+        "Ambiente y recursos hídricos",
+        "Procesos químicos y bioprocesos",
+        "Educación y divulgación científica",
+        "Gestión industrial y logística",
+    ],
+)
+def test_migration_004_seedbed_accepts_the_five_new_areas(conn, area):
+    seedbed = insert_seedbed(conn, area=area)
+
+    assert conn.execute("SELECT area FROM seedbed WHERE id = %s", (seedbed,)).fetchone()["area"] == area

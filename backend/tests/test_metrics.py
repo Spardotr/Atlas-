@@ -256,3 +256,13 @@ def test_hu27_never_shows_names_or_emails(app, conn, today):
     ).fetchall()
 
     assert {c["column_name"] for c in columns} == {"month", "on_time", "late", "measured"}
+
+def test_kind_research_groups_do_not_count_in_the_verified_records_indicator(app, conn):
+    insert_seedbed(conn, record_status="verified", verified_at="2026-10-01T10:00:00-05:00")
+    insert_seedbed(conn)
+    for _ in range(5):
+        insert_seedbed(conn, kind="research_group")
+
+    records = _metrics(app, conn)["verified_records"]
+
+    assert (records["total"], records["verified"]) == (2, 1)

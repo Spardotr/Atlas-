@@ -27,6 +27,11 @@ AREAS = (
     "Electrónica",
     "Materiales",
     "Estructuras y construcción",
+    "Agroindustria y biosistemas",
+    "Ambiente y recursos hídricos",
+    "Procesos químicos y bioprocesos",
+    "Educación y divulgación científica",
+    "Gestión industrial y logística",
 )
 
 # What a director may change on their record (HU-30). Name, area and director come from the
@@ -65,12 +70,14 @@ class CatalogService:
 
     # Public catalog ----------------------------------------------------------------------------
 
-    def search(self, query: str | None, page: int, area: str | None = None) -> dict[str, Any]:
+    def search(
+        self, query: str | None, page: int, area: str | None = None, kind: str | None = None
+    ) -> dict[str, Any]:
         if area is not None and area not in AREAS:
             raise ValidationFailed("Elige un área temática de la lista.", code="invalid_area", field="area")
         with self._db.connection() as conn:
             rows, total = repository.search(
-                conn, query=query, area=area, limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE
+                conn, query=query, area=area, kind=kind, limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE
             )
             lines = repository.lines_for(conn, [row["id"] for row in rows])
         return {
@@ -285,6 +292,7 @@ class CatalogService:
     def _view(row: Mapping[str, Any], lines: list[str]) -> dict[str, Any]:
         return {
             "id": row["id"],
+            "kind": row["kind"],
             "name": row["name"],
             "acronym": _blank(row["acronym"]),
             "area": row["area"],

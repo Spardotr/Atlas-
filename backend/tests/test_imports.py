@@ -108,3 +108,45 @@ def test_th01_only_the_vice_dean_imports(app, conn):
     assert _upload(app.test_client(), CSV).status_code == 401
     imported = conn.execute("SELECT count(*) AS n FROM seedbed WHERE research_group IN ('GIRA', 'GIVC')").fetchone()
     assert imported["n"] == 0
+
+
+def test_th01_accepts_the_areas_added_in_migration_004(vice_dean_client, conn):
+    response = _upload(
+        vice_dean_client,
+        HEADER + "Divulgación de la astronomía,Educación y divulgación científica,OAN,cumulo@unal.edu.co,,,,,\n",
+    )
+
+    assert response.status_code == 200
+    assert [r["area"] for r in _records(conn)] == ["Educación y divulgación científica"]
+
+
+def test_th01_kind_column_marks_groups_and_defaults_to_semillero(vice_dean_client, conn):
+    csv = (
+        "name,area,research_group,director_email,kind\n"
+        "Grupo uno,Materiales,Grupo uno,a@unal.edu.co,research_group\n"
+        "Semillero uno,Materiales,Grupo uno,b@unal.edu.co,seedbed\n"
+        "Semillero dos,Materiales,Grupo uno,c@unal.edu.co,\n"
+    )
+
+    assert _upload(vice_dean_client, csv).status_code == 200
+
+    kinds = {r["name"]: r["kind"] for r in conn.execute("SELECT name, kind FROM seedbed").fetchall()}
+    assert kinds == {"Grupo uno": "research_group", "Semillero uno": "seedbed", "Semillero dos": "seedbed"}
+
+
+def test_th01_a_file_without_kind_does_not_change_the_kind_of_existing_records(vice_dean_client, conn):
+    _upload(vice_dean_client, "name,area,research_group,director_email,kind\nGrupo uno,Materiales,G,a@unal.edu.co,research_group\n")
+
+    _upload(vice_dean_client, "name,area,research_group,director_email\nGrupo uno,Materiales,G,a@unal.edu.co\n")
+
+    assert conn.execute("SELECT kind FROM seedbed").fetchone()["kind"] == "research_group"
+
+
+def test_th01_rejects_an_unknown_kind_with_line_and_field(vice_dean_client, conn):
+    response = _upload(vice_dean_client, "name,area,research_group,director_email,kind\nX,Materiales,G,a@unal.edu.co,laboratorio\n")
+
+    assert response.status_code == 422
+    body = response.get_json()
+    assert body["field"] == "kind"
+    assert body["details"][0]["line"] == 2
+    assert conn.execute("SELECT count(*) AS n FROM seedbed").fetchone()["n"] == 0

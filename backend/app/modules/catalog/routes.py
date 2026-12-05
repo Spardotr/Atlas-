@@ -24,7 +24,10 @@ def list_seedbeds() -> dict[str, Any]:
     if query is not None and len(query) > MAX_QUERY_LENGTH:
         raise ValidationFailed(f"La búsqueda admite máximo {MAX_QUERY_LENGTH} caracteres.", code="too_long", field="q")
     area = (request.args.get("area") or "").strip() or None
-    result = container().catalog.search(query, query_page(), area)
+    kind = request.args.get("kind") or None
+    if kind not in (None, "seedbed", "research_group"):
+        raise ValidationFailed("El tipo debe ser seedbed o research_group.", code="invalid_kind", field="kind")
+    result = container().catalog.search(query, query_page(), area, kind)
     _attach_calls(result["items"])
     return result
 

@@ -95,7 +95,12 @@ class CallService:
     # Director actions --------------------------------------------------------------------------
 
     def open(self, actor: Actor, seedbed_id: UUID, payload: Mapping[str, Any]) -> dict[str, Any]:
-        self._catalog.require_owner(actor, seedbed_id)
+        record = self._catalog.require_owner(actor, seedbed_id)
+        if record["kind"] != "seedbed":
+            raise Conflict(
+                "Los grupos de investigación no abren convocatorias: las abren sus semilleros.",
+                code="research_group_has_no_calls",
+            )
         reject_unknown(payload, ("closes_on", "seats", "term"))
         closes_on = self._closing_date(payload)
         seats = required_int(payload, "seats", minimum=1, maximum=MAX_SEATS, message=f"Indica entre 1 y {MAX_SEATS} cupos.")

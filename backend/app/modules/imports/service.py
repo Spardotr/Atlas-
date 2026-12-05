@@ -22,7 +22,9 @@ OPTIONAL_COLUMNS = (
     "requirements",
     "research_lines",
     "col_code",
+    "kind",
 )
+KINDS = ("seedbed", "research_group")
 LIMITS = {
     "name": 200,
     "acronym": 30,
@@ -82,6 +84,10 @@ def parse_seedbeds_csv(content: bytes) -> list[dict[str, Any]]:
         values = {column: (row.get(column) or "").strip() or None for column in REQUIRED_COLUMNS + OPTIONAL_COLUMNS}
         if not any(values.values()):
             continue  # blank line
+        if values.get("kind") is None:
+            values.pop("kind")  # absent: new records default to a semillero and existing ones keep their kind
+        else:
+            values["kind"] = values["kind"].lower()
         errors = _validate(values)
         key = (values.get("col_code") or _normalize(values.get("name") or "")).lower()
         if key and key in seen:
@@ -120,6 +126,8 @@ def _validate(values: dict[str, Any]) -> list[tuple[str, str]]:
             errors.append((column, f"Supera {limit} caracteres."))
     if values.get("area") and values["area"] not in AREAS:
         errors.append(("area", f"El área «{values['area']}» no está en la lista de áreas del catálogo."))
+    if values.get("kind") and values["kind"] not in KINDS:
+        errors.append(("kind", f"El tipo «{values['kind']}» no es válido: usa seedbed o research_group."))
     if values.get("director_email") and not EMAIL.match(values["director_email"]):
         errors.append(("director_email", "El correo del director no es válido."))
     return errors

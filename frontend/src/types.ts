@@ -1,6 +1,8 @@
 export type Role = 'visitante' | 'estudiante' | 'director' | 'vicedecanatura'
 
-export const AREAS = [
+// The prototype (Vercel, simulated data) keeps its ten areas. The connected catalog adds five more
+// (backend migration 008), so the extra ones are only offered when the data comes from the API.
+const AREAS_PROTOTIPO = [
   'Inteligencia artificial',
   'Robótica y control',
   'Ingeniería de software',
@@ -12,7 +14,16 @@ export const AREAS = [
   'Materiales',
   'Estructuras y construcción',
 ] as const
-export type Area = (typeof AREAS)[number]
+const AREAS_API = [
+  'Agroindustria y biosistemas',
+  'Ambiente y recursos hídricos',
+  'Procesos químicos y bioprocesos',
+  'Educación y divulgación científica',
+  'Gestión industrial y logística',
+] as const
+export type Area = (typeof AREAS_PROTOTIPO)[number] | (typeof AREAS_API)[number]
+export const AREAS: readonly Area[] =
+  import.meta.env.VITE_DATA_SOURCE === 'api' ? [...AREAS_PROTOTIPO, ...AREAS_API] : AREAS_PROTOTIPO
 
 export const PROGRAMAS = [
   'Ingeniería de Sistemas y Computación',
@@ -48,6 +59,7 @@ export interface Semillero {
   nombre: string
   descripcion: string
   linea: string
+  tipo?: 'semillero' | 'grupo' // sin dato (modo simulado) es un semillero; los grupos de investigación solo vienen de la API
   area: Area
   director: { nombre: string; correo: string }
   requisitos: string

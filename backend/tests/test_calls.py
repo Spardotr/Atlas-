@@ -139,3 +139,14 @@ def test_hu12_closed_call_does_not_accept_applications(client, conn):
     assert response.status_code == 409
     assert response.get_json()["message"] == "Este semillero no tiene convocatoria abierta."
     assert conn.execute("SELECT count(*) AS n FROM application").fetchone()["n"] == 0
+
+
+def test_kind_a_research_group_cannot_open_a_call(app, conn):
+    director = make_director(conn, kind="research_group")
+
+    response = sign_in(app.test_client(), director["id"]).post(
+        f"/api/v1/seedbeds/{director['seedbed_id']}/calls", json={"closes_on": "2026-12-04", "seats": 4}
+    )
+
+    assert response.status_code == 409
+    assert response.get_json()["code"] == "research_group_has_no_calls"

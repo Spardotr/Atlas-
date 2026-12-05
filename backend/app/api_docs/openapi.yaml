@@ -269,7 +269,8 @@ paths:
       description: |
         Público. 20 fichas por página, en orden alfabético, cada una con su convocatoria. `q` busca en el
         nombre, la presentación y las líneas de investigación, sin distinguir mayúsculas ni tildes. `area`
-        filtra por área temática y se combina con `q`. Sin coincidencias, `total` es 0.
+        filtra por área temática y se combina con `q`. Sin `kind` devuelve semilleros y grupos de
+        investigación juntos. Sin coincidencias, `total` es 0.
       operationId: listSeedbeds
       security: []
       parameters:
@@ -285,6 +286,12 @@ paths:
           description: Área temática de la lista cerrada.
           schema:
             $ref: "#/components/schemas/Area"
+        - name: kind
+          in: query
+          description: Solo semilleros (`seedbed`) o solo grupos de investigación (`research_group`).
+          schema:
+            type: string
+            enum: [seedbed, research_group]
         - name: page
           in: query
           schema:
@@ -423,7 +430,8 @@ paths:
       summary: Abrir una convocatoria (HU-32, HU-14)
       description: |
         Solo el director dueño. Una sola convocatoria abierta por semillero. Se cierra sola a las 23:59 (hora de
-        Bogotá) de `closes_on`. Encola un correo para cada estudiante que pidió el aviso.
+        Bogotá) de `closes_on`. Encola un correo para cada estudiante que pidió el aviso. Los grupos de
+        investigación (`kind: research_group`) no abren convocatorias: 409 `research_group_has_no_calls`.
       operationId: openCall
       requestBody:
         required: true
@@ -448,7 +456,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: Ya hay una convocatoria abierta.
+          description: Ya hay una convocatoria abierta, o la ficha es un grupo de investigación.
           content:
             application/json:
               schema:
@@ -983,7 +991,8 @@ paths:
 
         CSV en UTF-8, separado por `,` o `;`. Columnas obligatorias: `name`, `area`, `research_group` y
         `director_email`. Opcionales: `acronym`, `department`, `director_name`, `presentation`,
-        `requirements`, `research_lines` (separadas por `|`) y `col_code`. `area` debe ser una de las 10 áreas
+        `requirements`, `research_lines` (separadas por `|`), `col_code` y `kind` (`seedbed` o `research_group`;
+        si falta, las fichas nuevas son semilleros y las existentes conservan su tipo). `area` debe ser una de las 15 áreas
         del catálogo. También se puede cargar en consola: `python -m app.modules.imports.cli archivo.csv`.
       operationId: importSeedbeds
       requestBody:
@@ -1235,6 +1244,11 @@ components:
         - Electrónica
         - Materiales
         - Estructuras y construcción
+        - Agroindustria y biosistemas
+        - Ambiente y recursos hídricos
+        - Procesos químicos y bioprocesos
+        - Educación y divulgación científica
+        - Gestión industrial y logística
 
     AreaList:
       type: object
@@ -1387,6 +1401,10 @@ components:
         id:
           type: string
           format: uuid
+        kind:
+          type: string
+          enum: [seedbed, research_group]
+          description: Un semillero o un grupo de investigación. Los grupos no abren convocatorias.
         name:
           type: string
         acronym:

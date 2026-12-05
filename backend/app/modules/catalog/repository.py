@@ -12,7 +12,7 @@ from psycopg import Connection, sql
 COLUMNS = """
     s.id, s.acronym, s.name, s.department, s.area, s.research_group, s.presentation, s.requirements,
     s.director_name, s.director_email, s.director_id, s.record_status, s.verified_at, s.updated_at,
-    s.phone, s.phone_public, s.whatsapp, s.whatsapp_public, s.director_edited_fields, s.col_code
+    s.phone, s.phone_public, s.whatsapp, s.whatsapp_public, s.director_edited_fields, s.col_code, s.kind
 """
 
 # Name, description or research line contains the needle, ignoring case and accents (HU-02).
@@ -26,13 +26,15 @@ _MATCHES = """
     )
 """
 
+# Optional filter: only semilleros ('seedbed') or only research groups ('research_group').
+_KIND = "(%(kind)s::text IS NULL OR s.kind = %(kind)s::text)"
 
 def search(
-    conn: Connection, *, query: str | None, area: str | None, limit: int, offset: int
+    conn: Connection, *, query: str | None, area: str | None, kind: str | None, limit: int, offset: int
 ) -> tuple[list[dict[str, Any]], int]:
-    params = {"q": query, "area": area, "limit": limit, "offset": offset}
+    params = {"q": query, "area": area, "kind": kind, "limit": limit, "offset": offset}
     needle = "WITH needle AS (SELECT lower(atlas_unaccent(%(q)s::text)) AS q)"
-    where = f"(%(area)s::text IS NULL OR s.area = %(area)s) AND ({_MATCHES})"
+    where = f"(%(area)s::text IS NULL OR s.area = %(area)s) AND ({_MATCHES}) AND {_KIND}"
     total = conn.execute(
         f"{needle} SELECT count(*) AS n FROM seedbed s, needle WHERE {where}", params
     ).fetchone()["n"]

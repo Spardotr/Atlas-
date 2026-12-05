@@ -5,12 +5,12 @@ import { useStore } from '../store'
 import { AREAS } from '../types'
 import { comparaAlfabetico, normalizar } from '../lib/utils'
 import { PageTitle } from '../components/UI'
-import { TarjetaSemillero } from '../components/Semillero'
+import { TarjetaSemillero, esGrupo } from '../components/Semillero'
 
 const POR_PAGINA = 20
 const MAX_SUGERENCIAS = 6
 
-type Sugerencia = { tipo: 'Área' | 'Semillero' | 'Línea'; texto: string; id?: string }
+type Sugerencia = { tipo: 'Área' | 'Semillero' | 'Grupo' | 'Línea'; texto: string; id?: string }
 
 export default function Explorar() {
   const { semilleros, areasConSemilleros, role, sesion } = useStore()
@@ -53,7 +53,22 @@ export default function Explorar() {
     setParams(p, { replace: true })
   }
 
-  const ordenados = useMemo(() => [...semilleros].sort((a, b) => comparaAlfabetico(a.nombre, b.nombre)), [semilleros])
+  // Semilleros y grupos de investigación se listan por separado. Las pestañas solo aparecen si hay grupos (datos de la API).
+  const hayGrupos = semilleros.some(esGrupo)
+  const tipo: 'semillero' | 'grupo' = hayGrupos && params.get('tipo') === 'grupos' ? 'grupo' : 'semillero'
+  const plural = tipo === 'grupo' ? 'grupos de investigación' : 'semilleros'
+  const cantidad = { semillero: semilleros.filter((s) => !esGrupo(s)).length, grupo: semilleros.length - semilleros.filter((s) => !esGrupo(s)).length }
+  const cambiarTipo = (nuevo: 'semillero' | 'grupo') => {
+    const p = new URLSearchParams(params)
+    nuevo === 'grupo' ? p.set('tipo', 'grupos') : p.delete('tipo')
+    p.delete('pagina')
+    setParams(p, { replace: true })
+  }
+
+  const ordenados = useMemo(
+    () => semilleros.filter((s) => esGrupo(s) === (tipo === 'grupo')).sort((a, b) => comparaAlfabetico(a.nombre, b.nombre)),
+    [semilleros, tipo],
+  )
 
   const filtrados = useMemo(() => {
     const nq = normalizar(q)
@@ -91,10 +106,10 @@ export default function Explorar() {
     // Coincide desde el inicio de una palabra: «rob» sugiere «Robótica», no «pro-b-lemas».
     const coincide = (t: string) => ` ${normalizar(t)}`.includes(` ${nq}`)
     AREAS.filter(coincide).forEach((a) => agregar({ tipo: 'Área', texto: a }))
-    ordenados.filter((s) => coincide(s.nombre)).forEach((s) => agregar({ tipo: 'Semillero', texto: s.nombre, id: s.id }))
+    ordenados.filter((s) => coincide(s.nombre)).forEach((s) => agregar({ tipo: tipo === 'grupo' ? 'Grupo' : 'Semillero', texto: s.nombre, id: s.id }))
     ordenados.filter((s) => s.linea && coincide(s.linea)).forEach((s) => agregar({ tipo: 'Línea', texto: s.linea }))
     return out.slice(0, MAX_SUGERENCIAS)
-  }, [texto, ordenados])
+  }, [texto, ordenados, tipo])
   const mostrarSugerencias = abierto && sugerencias.length > 0
 
   const cerrarSugerencias = () => {
@@ -103,7 +118,7 @@ export default function Explorar() {
   }
   const elegir = (s: Sugerencia) => {
     cerrarSugerencias()
-    if (s.tipo === 'Semillero' && s.id) {
+    if ((s.tipo === 'Semillero' || s.tipo === 'Grupo') && s.id) {
       navigate(`/semilleros/${s.id}`, { state: { desde: `/${params.toString() ? `?${params.toString()}` : ''}` } })
     } else if (s.tipo === 'Área') {
       setTexto('')
@@ -139,6 +154,22 @@ export default function Explorar() {
               vicedecanatura.demo@unal.edu.co
             </a>
           </p>
+        </div>
+      )}
+
+      {hayGrupos && (
+        <div role="group" aria-label="Tipo de ficha" className="mb-4 flex flex-wrap gap-2">
+          {([['semillero', 'Semilleros'], ['grupo', 'Grupos de investigación']] as const).map(([clave, etiqueta]) => (
+            <button
+              key={clave}
+              type="button"
+              aria-pressed={tipo === clave}
+              onClick={() => cambiarTipo(clave)}
+              className={`rounded border px-4 py-1.5 text-sm font-semibold ${tipo === clave ? 'border-unal-verde-oscuro bg-unal-verde-oscuro text-white' : 'border-unal-gris-oscuro bg-white hover:bg-gray-50'}`}
+            >
+              {etiqueta} ({cantidad[clave]})
+            </button>
+          ))}
         </div>
       )}
 
@@ -274,7 +305,7 @@ export default function Explorar() {
       <h2 ref={resultadosRef} tabIndex={-1} className="section-title mt-8 scroll-mt-40 outline-none">
         {q || area
           ? `${filtrados.length} ${filtrados.length === 1 ? 'resultado' : 'resultados'}${q ? ` para «${q}»` : ''}${area ? ` en ${area}` : ''}`
-          : 'Todos los semilleros'}
+          : `Todos los ${plural}`}
       </h2>
       {/* P03: los filtros se combinan; esta fila lo hace visible y permite quitar cada uno por separado */}
       {(q || area) && (
@@ -297,8 +328,8 @@ export default function Explorar() {
       <div className="mt-3 flex items-center justify-between text-sm text-unal-gris-oscuro" aria-live="polite">
         <p data-testid="contador">
           {filtrados.length === 0
-            ? '0 semilleros'
-            : `Mostrando ${desde + 1}–${desde + visibles.length} de ${filtrados.length} semilleros`}
+            ? `0 ${plural}`
+            : `Mostrando ${desde + 1}–${desde + visibles.length} de ${filtrados.length} ${plural}`}
         </p>
         <p className="hidden sm:block">Orden alfabético</p>
       </div>
@@ -306,7 +337,7 @@ export default function Explorar() {
       {filtrados.length === 0 ? (
         <div className="card mt-3 text-center" role="status">
           <p className="text-lg font-semibold">
-            No encontramos semilleros para «{q || area}»
+            No encontramos {plural} para «{q || area}»
           </p>
           {/* P08: sugerencias afines y áreas disponibles en lugar de una pantalla vacía */}
           {sugeridos.length > 0 && (

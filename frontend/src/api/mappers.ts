@@ -25,6 +25,7 @@ export interface ApiCall {
 
 export interface ApiSeedbed {
   id: string
+  kind?: 'seedbed' | 'research_group'
   name: string
   area: string
   presentation: string | null
@@ -181,6 +182,7 @@ export function aSemillero(s: ApiSeedbed): Semillero {
   const whatsapp = ajustes ? ajustes.whatsapp : s.contact.whatsapp
   return {
     id: s.id,
+    tipo: s.kind === 'research_group' ? 'grupo' : 'semillero',
     nombre: s.name,
     descripcion: s.presentation ?? '',
     linea: s.research_lines.join('; '),

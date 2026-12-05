@@ -45,6 +45,11 @@ describe('Datos reales: traducción de la API (HU-04, HU-12, HU-19)', () => {
     expect(propia.contacto).toEqual({ telefono: '601 555 0100', whatsapp: undefined, publicarTelefono: false, publicarWhatsapp: false })
   })
 
+  it('distingue un grupo de investigación de un semillero', () => {
+    expect(aSemillero(FICHA).tipo).toBe('semillero')
+    expect(aSemillero({ ...FICHA, kind: 'research_group' }).tipo).toBe('grupo')
+  })
+
   it('traduce el semestre «10 o más» en ambos sentidos', () => {
     expect(semestreTexto(10)).toBe('10 o más')
     expect(semestreTexto(4)).toBe('4')
@@ -159,5 +164,51 @@ describe('Datos reales: la interfaz lee del backend', () => {
     )
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos conectar con Atlas.')
     expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeInTheDocument()
+  })
+})
+
+
+describe('Semilleros y grupos de investigación van separados', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const SEMILLERO: ApiSeedbed = { ...FICHA, id: 's1', name: 'Semillero de robótica', kind: 'seedbed' }
+  const GRUPO: ApiSeedbed = { ...FICHA, id: 'g1', name: 'Grupo de robótica', kind: 'research_group', call: null }
+
+  function renderizar() {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const cuerpos: Record<string, unknown> = {
+          '/auth/options': { google: true, dev_login: false },
+          '/seedbeds?page=1': { items: [SEMILLERO, GRUPO], page: 1, page_size: 20, total: 2 },
+        }
+        const ruta = url.replace('/api/v1', '')
+        const cuerpo = cuerpos[ruta] ?? { code: 'authentication_required', message: 'Debes iniciar sesión para continuar.', field: null }
+        return new Response(JSON.stringify(cuerpo), { status: ruta in cuerpos ? 200 : 401, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <ApiStoreProvider>
+          <AppRoutes />
+        </ApiStoreProvider>
+      </MemoryRouter>,
+    )
+  }
+
+  it('el catálogo abre en los semilleros y los grupos están en otra pestaña', async () => {
+    renderizar()
+
+    expect(await screen.findByRole('link', { name: /Semillero Semillero de robótica/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Grupo de robótica/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Semilleros (1)' })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Grupos de investigación (1)' }))
+
+    const tarjeta = await screen.findByRole('link', { name: /Grupo de investigación Grupo de robótica/ })
+    expect(tarjeta).toHaveTextContent('Grupo de investigación')
+    expect(tarjeta).not.toHaveTextContent('Convocatoria')
+    expect(screen.queryByRole('link', { name: /Semillero Semillero de robótica/ })).not.toBeInTheDocument()
+    expect(screen.getByTestId('contador')).toHaveTextContent('1 grupos de investigación')
   })
 })

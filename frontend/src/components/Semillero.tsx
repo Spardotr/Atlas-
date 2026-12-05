@@ -4,6 +4,8 @@ import type { Semillero } from '../types'
 import { convocatoriaAbierta, fmtFecha } from '../lib/utils'
 import { Badge } from './UI'
 
+export const esGrupo = (s: Semillero) => s.tipo === 'grupo'
+
 export function BadgeConvocatoria({ s }: { s: Semillero }) {
   return convocatoriaAbierta(s) ? <Badge tone="verde">Convocatoria abierta</Badge> : <Badge tone="gris">Convocatoria cerrada</Badge>
 }
@@ -58,7 +60,7 @@ export function TarjetaSemillero({ s, q = '' }: { s: Semillero; q?: string }) {
       to={`/semilleros/${s.id}`}
       state={desde ? { desde } : undefined}
       className="card flex h-[12.5rem] flex-col transition-shadow hover:border-unal-verde-oscuro hover:shadow-md focus-visible:ring-2"
-      aria-label={`${s.nombre}, ${s.area}`}
+      aria-label={`${esGrupo(s) ? 'Grupo de investigación' : 'Semillero'} ${s.nombre}, ${s.area}`}
     >
       <div className="flex items-start gap-3">
         {s.logo && <img src={s.logo} alt="" aria-hidden className="h-12 w-12 shrink-0 rounded border bg-white object-contain p-0.5" />}
@@ -68,7 +70,7 @@ export function TarjetaSemillero({ s, q = '' }: { s: Semillero; q?: string }) {
       </div>
       <p className="mt-1 line-clamp-2 text-sm text-unal-gris-oscuro">{s.area}</p>
       <div className="mt-auto pt-3">
-        <BadgeConvocatoria s={s} />
+        {esGrupo(s) ? <Badge tone="gris" punto={false}>Grupo de investigación</Badge> : <BadgeConvocatoria s={s} />}
       </div>
     </Link>
   )

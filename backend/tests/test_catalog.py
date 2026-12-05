@@ -345,3 +345,43 @@ def test_hu03_a_search_without_matches_is_empty_and_not_an_error(client, conn):
     response = client.get("/api/v1/seedbeds", query_string={"q": "<xyz>"})
 
     assert (response.status_code, response.get_json()["total"]) == (200, 0)
+
+# Separation of semilleros and research groups (migration 009) ---------------------------------------
+
+
+def test_kind_a_record_is_a_seedbed_by_default_and_the_view_says_so(client, conn):
+    seedbed = insert_seedbed(conn)
+
+    item = client.get(f"/api/v1/seedbeds/{seedbed}").get_json()
+
+    assert item["kind"] == "seedbed"
+
+
+def test_kind_filter_lists_only_semilleros_or_only_groups(client, conn):
+    seedbed = insert_seedbed(conn, name="Semillero de robótica")
+    group = insert_seedbed(conn, name="Grupo de robótica", kind="research_group")
+
+    everything = client.get("/api/v1/seedbeds")
+    only_seedbeds = client.get("/api/v1/seedbeds?kind=seedbed")
+    only_groups = client.get("/api/v1/seedbeds?kind=research_group")
+
+    assert _ids(everything) == {str(seedbed), str(group)}
+    assert _ids(only_seedbeds) == {str(seedbed)}
+    assert _ids(only_groups) == {str(group)}
+    assert only_groups.get_json()["total"] == 1
+
+
+def test_kind_filter_combines_with_the_keyword_search(client, conn):
+    insert_seedbed(conn, name="Robótica semillero")
+    group = insert_seedbed(conn, name="Robótica grupo", kind="research_group")
+
+    response = client.get("/api/v1/seedbeds?q=robotica&kind=research_group")
+
+    assert _ids(response) == {str(group)}
+
+
+def test_kind_filter_rejects_an_unknown_kind(client):
+    response = client.get("/api/v1/seedbeds?kind=laboratorio")
+
+    assert response.status_code == 422
+    assert response.get_json()["field"] == "kind"

@@ -2,8 +2,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CalendarClock, MessageCircle, Users } from 'lucide-react'
 import { useStore } from '../store'
 import { convocatoriaAbierta, cuposDisponibles, enlaceWhatsApp, fmtFecha } from '../lib/utils'
-import { Alerta, HU } from '../components/UI'
-import { BadgeConvocatoria, SelloFicha, TarjetaSemillero } from '../components/Semillero'
+import { Alerta, Badge, HU } from '../components/UI'
+import { BadgeConvocatoria, SelloFicha, TarjetaSemillero, esGrupo } from '../components/Semillero'
 import AvisoConvocatoria from '../components/AvisoConvocatoria'
 import NoPermiso from '../components/NoPermiso'
 
@@ -31,11 +31,12 @@ export default function Ficha() {
   if (!s) return <NoPermiso mensaje="No encontramos este semillero" />
 
   const abierta = convocatoriaAbierta(s)
+  const grupo = esGrupo(s)
   // Si se llegó desde una búsqueda, se vuelve a ella con sus filtros y página
   const volverA = (location.state as { desde?: string } | null)?.desde ?? '/'
   const esDirectorPropio = role === 'director' && sesion?.semilleroId === s.id
   const puedePostular = role === 'visitante' || role === 'estudiante'
-  const relacionados = semilleros.filter((x) => x.area === s.area && x.id !== s.id).slice(0, 4)
+  const relacionados = semilleros.filter((x) => esGrupo(x) === grupo && x.area === s.area && x.id !== s.id).slice(0, 4)
 
   const unirme = () => {
     navigate(role === 'visitante' ? `/ingresar?next=${encodeURIComponent(`/postular/${s.id}`)}` : `/postular/${s.id}`)
@@ -65,6 +66,7 @@ export default function Ficha() {
         </div>
         <div className="mt-2 h-1 w-14 bg-unal-verde" />
         <div className="mt-3 flex flex-wrap items-center gap-3">
+          {grupo && <Badge tone="gris" punto={false}>Grupo de investigación</Badge>}
           <SelloFicha s={s} />
           <HU id="HU-04" />
         </div>
@@ -99,7 +101,7 @@ export default function Ficha() {
                 <span className="italic text-unal-gris-oscuro">Este semillero no tiene página web registrada</span>
               )}
             </Dato>}
-            <Dato etiqueta="Estado de convocatoria"><BadgeConvocatoria s={s} /></Dato>
+            {!grupo && <Dato etiqueta="Estado de convocatoria"><BadgeConvocatoria s={s} /></Dato>}
           </dl>
 
           {(tel || wa) && (
@@ -132,6 +134,13 @@ export default function Ficha() {
           )}
         </section>
 
+        {grupo ? (
+          <aside aria-labelledby="conv" className="card h-fit">
+            <h2 id="conv" className="section-title mb-3">Grupo de investigación</h2>
+            <p className="text-sm">Los grupos de investigación no abren convocatorias: las abren sus semilleros. Si te interesa este tema, explora los semilleros de {s.area}.</p>
+            <Link to={`/?area=${encodeURIComponent(s.area)}`} className="btn-outline mt-3 w-full">Ver semilleros de esta área</Link>
+          </aside>
+        ) : (
         <aside aria-labelledby="conv" className="card h-fit">
           <h2 id="conv" className="section-title mb-3">Convocatoria<HU id="HU-12" /></h2>
           {abierta ? (
@@ -161,11 +170,12 @@ export default function Ficha() {
             </div>
           )}
         </aside>
+        )}
       </div>
 
       {relacionados.length > 0 && (
         <section className="mt-10" aria-labelledby="otros">
-          <h2 id="otros" className="section-title mb-3">Otros semilleros en {s.area}</h2>
+          <h2 id="otros" className="section-title mb-3">{grupo ? 'Otros grupos de investigación' : 'Otros semilleros'} en {s.area}</h2>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {relacionados.map((r) => (
               <li key={r.id}><TarjetaSemillero s={r} /></li>

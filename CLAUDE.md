@@ -133,7 +133,7 @@ Llegan en migraciones nuevas.
 
 ### Tablas de extensión
 
-Existen también `member`, `project`, `product` y `classification`, y en `seedbed` las columnas `col_code`, `un_status`, `scienti_status`, `minciencias_category`, `address`, `group_email`, `gruplac_url`, `website_url`, `strategic_focus`, `research_priorities`, `interdisciplinary_view`. Sirven para extender el sistema sin migraciones; el MVP no las expone en la API.
+Existen también `member`, `project`, `product` y `classification`, y en `seedbed` las columnas `col_code`, `un_status`, `scienti_status`, `address`, `group_email`, `gruplac_url`, `website_url`, `strategic_focus`, `research_priorities`, `interdisciplinary_view`. Sirven para extender el sistema sin migraciones; el MVP no las expone en la API. La excepción es `minciencias_category` (migración 010): los grupos de investigación la muestran en la ficha. Viene del CSV de carga, toma los valores `A1`, `A`, `B`, `C`, `recognized` o `not_applicable`, y `NULL` significa sin información. El director no la edita.
 
 ## Mapa de API
 
@@ -251,6 +251,7 @@ Implementa por fases, en local. Los criterios de aceptación son la especificaci
 2. Ninguna ficha queda con teléfono ni WhatsApp.
 3. El 100 % queda en `preloaded`.
 - Una nueva carga no sobrescribe campos que el director ya editó (`director_edited_fields`).
+- Cada ficha trae al menos una línea de investigación (`research_lines` es obligatoria), a pedido de la Vicedecanatura.
 - Si una fila es inválida, no se guarda nada y la respuesta indica la línea y el campo.
 
 **HU-01. Explorar el catálogo sin sesión.**
@@ -313,6 +314,7 @@ Implementa por fases, en local. Los criterios de aceptación son la especificaci
 1. Un cambio guardado se ve de inmediato y actualiza `updated_at`.
 2. Un teléfono o WhatsApp nuevo solo se publica si el director confirma "Autorizo publicar este dato" (`phone_public`, `whatsapp_public`).
 3. Un director no edita fichas de otros.
+- La ficha no puede quedar sin líneas de investigación: una lista vacía responde 422.
 
 **HU-32. Abrir y cerrar convocatorias.**
 1. Con una convocatoria abierta, los estudiantes pueden postularse.
@@ -539,7 +541,7 @@ Una historia está terminada cuando:
 
 ## Decisiones del equipo
 
-Tomadas el 1 y el 3 de diciembre de 2026. Resuelven contradicciones entre este archivo y el Módulo IV.
+Tomadas el 1, el 3 y el 9 de diciembre de 2026. Resuelven contradicciones entre este archivo y el Módulo IV.
 
 - **Despliegue:** todo en Railway. Se desarrolla en local y se despliega al final.
 - **Postulaciones repetidas:** se permite volver a postularse a la misma convocatoria tras un retiro o un rechazo (regla del Módulo IV).
@@ -549,6 +551,8 @@ Tomadas el 1 y el 3 de diciembre de 2026. Resuelven contradicciones entre este a
 - **Foto de perfil** (fuera de las historias Must, a prueba): si la cuenta de Google tiene foto, el encabezado se la muestra solo a su dueño. Vive en la sesión, no en la base, y nunca llega a directores, correos ni indicadores. Está detrás de `PROFILE_PICTURE_ENABLED`, apagada por defecto; antes de activarla en Pruebas o UAT hay que incluirla en el aviso de privacidad.
 - **Correo (3 de diciembre):** Resend por API HTTPS, con envío real en Pruebas y en UAT. Para la demo, en Pruebas le llega a cualquier persona que haya entrado con su cuenta de la Universidad; mientras haya datos de demostración, no sale a direcciones sin confirmar.
 - **Historias Should (3 de diciembre):** entran HU-03, HU-10, HU-23, HU-27 y TH-04 (Fase 10) y HU-13, HU-14 y HU-22 (Fase 11). Quedan fuera HU-11, porque depende de SP-01; HU-31, porque su criterio pide 6 meses sin cambios en una ficha, algo que no se alcanza a ver en un semestre; y TH-03, porque el periodo de conservación todavía no está aprobado (RNF-L08 propone un año).
+- **Categoría Minciencias (9 de diciembre):** los grupos de investigación muestran su categoría (A1, A, B, C, Reconocido o «No aplica»), cargada por CSV (migración 010). Fuera de las historias Must.
+- **Líneas de investigación (9 de diciembre, a pedido de la Vicedecanatura):** toda ficha tiene al menos una línea. La carga CSV la exige y el director no puede dejar su ficha sin líneas. HU-04 sigue mostrando «Sin información» si una ficha antigua no la tiene.
 
 ## Supuestos por confirmar
 

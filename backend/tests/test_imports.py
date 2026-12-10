@@ -76,7 +76,7 @@ def test_th01_a_new_load_keeps_what_the_director_edited(app, vice_dean_client, c
 
 
 def test_th01_an_invalid_row_saves_nothing_and_names_the_line_and_field(vice_dean_client, conn):
-    bad = CSV + "Astronomía,Astrología,GAS,astro@unal.edu.co,,,,,\n,Materiales,GM,,,,,,\n"
+    bad = CSV + "Astronomía,Astrología,GAS,astro@unal.edu.co,,,Astros,,\n,Materiales,GM,,,,Metales,,\n"
 
     response = _upload(vice_dean_client, bad)
 
@@ -113,7 +113,7 @@ def test_th01_only_the_vice_dean_imports(app, conn):
 def test_th01_accepts_the_areas_added_in_migration_004(vice_dean_client, conn):
     response = _upload(
         vice_dean_client,
-        HEADER + "Divulgación de la astronomía,Educación y divulgación científica,OAN,cumulo@unal.edu.co,,,,,\n",
+        HEADER + "Divulgación de la astronomía,Educación y divulgación científica,OAN,cumulo@unal.edu.co,,,Astronomía,,\n",
     )
 
     assert response.status_code == 200
@@ -122,10 +122,10 @@ def test_th01_accepts_the_areas_added_in_migration_004(vice_dean_client, conn):
 
 def test_th01_kind_column_marks_groups_and_defaults_to_semillero(vice_dean_client, conn):
     csv = (
-        "name,area,research_group,director_email,kind\n"
-        "Grupo uno,Materiales,Grupo uno,a@unal.edu.co,research_group\n"
-        "Semillero uno,Materiales,Grupo uno,b@unal.edu.co,seedbed\n"
-        "Semillero dos,Materiales,Grupo uno,c@unal.edu.co,\n"
+        "name,area,research_group,director_email,kind,research_lines\n"
+        "Grupo uno,Materiales,Grupo uno,a@unal.edu.co,research_group,Línea\n"
+        "Semillero uno,Materiales,Grupo uno,b@unal.edu.co,seedbed,Línea\n"
+        "Semillero dos,Materiales,Grupo uno,c@unal.edu.co,,Línea\n"
     )
 
     assert _upload(vice_dean_client, csv).status_code == 200
@@ -135,18 +135,92 @@ def test_th01_kind_column_marks_groups_and_defaults_to_semillero(vice_dean_clien
 
 
 def test_th01_a_file_without_kind_does_not_change_the_kind_of_existing_records(vice_dean_client, conn):
-    _upload(vice_dean_client, "name,area,research_group,director_email,kind\nGrupo uno,Materiales,G,a@unal.edu.co,research_group\n")
+    _upload(vice_dean_client, "name,area,research_group,director_email,kind,research_lines\nGrupo uno,Materiales,G,a@unal.edu.co,research_group,Línea\n")
 
-    _upload(vice_dean_client, "name,area,research_group,director_email\nGrupo uno,Materiales,G,a@unal.edu.co\n")
+    _upload(vice_dean_client, "name,area,research_group,director_email,research_lines\nGrupo uno,Materiales,G,a@unal.edu.co,Línea\n")
 
     assert conn.execute("SELECT kind FROM seedbed").fetchone()["kind"] == "research_group"
 
 
 def test_th01_rejects_an_unknown_kind_with_line_and_field(vice_dean_client, conn):
-    response = _upload(vice_dean_client, "name,area,research_group,director_email,kind\nX,Materiales,G,a@unal.edu.co,laboratorio\n")
+    response = _upload(vice_dean_client, "name,area,research_group,director_email,kind,research_lines\nX,Materiales,G,a@unal.edu.co,laboratorio,Línea\n")
 
     assert response.status_code == 422
     body = response.get_json()
     assert body["field"] == "kind"
     assert body["details"][0]["line"] == 2
     assert conn.execute("SELECT count(*) AS n FROM seedbed").fetchone()["n"] == 0
+
+
+def test_th01_minciencias_category_accepts_spanish_labels_and_stored_values(vice_dean_client, conn):
+    csv = (
+        "name,area,research_group,director_email,kind,minciencias_category,research_lines\n"
+        "Grupo A1,Materiales,G1,a@unal.edu.co,research_group,a1,Línea\n"
+        "Grupo reconocido,Materiales,G2,b@unal.edu.co,research_group,Reconocido,Línea\n"
+        "Grupo sin categoría,Materiales,G3,c@unal.edu.co,research_group,No  aplica,Línea\n"
+        "Grupo C,Materiales,G4,d@unal.edu.co,research_group,C,Línea\n"
+        "Grupo sin dato,Materiales,G5,e@unal.edu.co,research_group,,Línea\n"
+    )
+
+    assert _upload(vice_dean_client, csv).status_code == 200
+
+    rows = conn.execute("SELECT name, minciencias_category FROM seedbed").fetchall()
+    assert {r["name"]: r["minciencias_category"] for r in rows} == {
+        "Grupo A1": "A1",
+        "Grupo reconocido": "recognized",
+        "Grupo sin categoría": "not_applicable",
+        "Grupo C": "C",
+        "Grupo sin dato": None,
+    }
+
+
+def test_th01_a_file_without_minciencias_category_keeps_the_stored_one(vice_dean_client, conn):
+    _upload(vice_dean_client, "name,area,research_group,director_email,minciencias_category,research_lines\nGrupo uno,Materiales,G,a@unal.edu.co,B,Línea\n")
+
+    _upload(vice_dean_client, "name,area,research_group,director_email,research_lines\nGrupo uno,Materiales,G,a@unal.edu.co,Línea\n")
+
+    assert conn.execute("SELECT minciencias_category FROM seedbed").fetchone()["minciencias_category"] == "B"
+
+
+def test_th01_a_new_load_updates_the_minciencias_category(vice_dean_client, conn):
+    header = "name,area,research_group,director_email,minciencias_category,research_lines\n"
+    _upload(vice_dean_client, header + "Grupo uno,Materiales,G,a@unal.edu.co,C,Línea\n")
+
+    _upload(vice_dean_client, header + "Grupo uno,Materiales,G,a@unal.edu.co,A,Línea\n")
+
+    assert conn.execute("SELECT minciencias_category FROM seedbed").fetchone()["minciencias_category"] == "A"
+
+
+def test_th01_rejects_an_unknown_minciencias_category_with_line_and_field(vice_dean_client, conn):
+    response = _upload(
+        vice_dean_client,
+        "name,area,research_group,director_email,minciencias_category,research_lines\nX,Materiales,G,a@unal.edu.co,D,Línea\n",
+    )
+
+    assert response.status_code == 422
+    body = response.get_json()
+    assert body["field"] == "minciencias_category"
+    assert body["details"][0]["line"] == 2
+    assert conn.execute("SELECT count(*) AS n FROM seedbed").fetchone()["n"] == 0
+
+
+# Every record has a research line (Vicedecanatura) -------------------------------------------------
+
+
+def test_th01_requires_the_research_lines_column(vice_dean_client, conn):
+    response = _upload(vice_dean_client, "name,area,research_group,director_email\nX,Materiales,G,a@unal.edu.co\n")
+
+    assert response.status_code == 422
+    assert response.get_json()["field"] == "research_lines"
+    assert _records(conn) == []
+
+
+@pytest.mark.parametrize("lines", ["", "|", " | "])
+def test_th01_a_record_without_research_lines_saves_nothing(vice_dean_client, conn, lines):
+    response = _upload(vice_dean_client, CSV + f"Sin línea,Materiales,GM,gm@unal.edu.co,,,{lines},,\n")
+
+    assert response.status_code == 422
+    body = response.get_json()
+    assert body["field"] == "research_lines"
+    assert body["details"] == [{"line": 4, "field": "research_lines", "message": "Falta la línea de investigación."}]
+    assert _records(conn) == []

@@ -79,6 +79,7 @@ export default function Ficha() {
             <Dato etiqueta="Nombre">{s.nombre}</Dato>
             <Dato etiqueta="Descripción">{s.descripcion || <SinInfo />}</Dato>
             <Dato etiqueta="Línea de investigación">{s.linea || <SinInfo />}</Dato>
+            {grupo && <Dato etiqueta="Categoría Minciencias">{s.categoriaMinciencias || <SinInfo />}</Dato>}
             <Dato etiqueta="Director">{s.director.nombre || <SinInfo />}</Dato>
             <Dato etiqueta="Correo del director">
               {s.director.correo ? <a className="font-semibold text-unal-verde-oscuro underline" href={`mailto:${s.director.correo}`}>{s.director.correo}</a> : <SinInfo />}

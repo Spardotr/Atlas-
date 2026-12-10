@@ -12,7 +12,8 @@ from psycopg import Connection, sql
 COLUMNS = """
     s.id, s.acronym, s.name, s.department, s.area, s.research_group, s.presentation, s.requirements,
     s.director_name, s.director_email, s.director_id, s.record_status, s.verified_at, s.updated_at,
-    s.phone, s.phone_public, s.whatsapp, s.whatsapp_public, s.director_edited_fields, s.col_code, s.kind
+    s.phone, s.phone_public, s.whatsapp, s.whatsapp_public, s.director_edited_fields, s.col_code, s.kind,
+    s.minciencias_category
 """
 
 # Name, description or research line contains the needle, ignoring case and accents (HU-02).

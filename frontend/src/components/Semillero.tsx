@@ -70,7 +70,18 @@ export function TarjetaSemillero({ s, q = '' }: { s: Semillero; q?: string }) {
       </div>
       <p className="mt-1 line-clamp-2 text-sm text-unal-gris-oscuro">{s.area}</p>
       <div className="mt-auto pt-3">
-        {esGrupo(s) ? <Badge tone="gris" punto={false}>Grupo de investigación</Badge> : <BadgeConvocatoria s={s} />}
+        {esGrupo(s) ? (
+          <div className="flex flex-wrap gap-2">
+            <Badge tone="gris" punto={false}>Grupo de investigación</Badge>
+            {s.categoriaMinciencias && s.categoriaMinciencias !== 'No aplica' && (
+              <Badge tone="gris" punto={false}>
+                {s.categoriaMinciencias === 'Reconocido' ? 'Reconocido por Minciencias' : `Minciencias ${s.categoriaMinciencias}`}
+              </Badge>
+            )}
+          </div>
+        ) : (
+          <BadgeConvocatoria s={s} />
+        )}
       </div>
     </Link>
   )

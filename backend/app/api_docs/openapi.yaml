@@ -989,10 +989,12 @@ paths:
         línea y el campo. Las fichas quedan `preloaded` y sin teléfono ni WhatsApp. Una nueva carga no
         sobrescribe lo que el director ya editó.
 
-        CSV en UTF-8, separado por `,` o `;`. Columnas obligatorias: `name`, `area`, `research_group` y
-        `director_email`. Opcionales: `acronym`, `department`, `director_name`, `presentation`,
-        `requirements`, `research_lines` (separadas por `|`), `col_code` y `kind` (`seedbed` o `research_group`;
-        si falta, las fichas nuevas son semilleros y las existentes conservan su tipo). `area` debe ser una de las 15 áreas
+        CSV en UTF-8, separado por `,` o `;`. Columnas obligatorias: `name`, `area`, `research_group`,
+        `director_email` y `research_lines` (separadas por `|`; cada ficha necesita al menos una). Opcionales:
+        `acronym`, `department`, `director_name`, `presentation`, `requirements`, `col_code`, `kind` (`seedbed` o `research_group`;
+        si falta, las fichas nuevas son semilleros y las existentes conservan su tipo) y `minciencias_category`
+        (`A1`, `A`, `B`, `C`, `Reconocido` o `No aplica`; vacía es sin información y, si falta la columna, cada
+        ficha conserva su categoría). `area` debe ser una de las 15 áreas
         del catálogo. También se puede cargar en consola: `python -m app.modules.imports.cli archivo.csv`.
       operationId: importSeedbeds
       requestBody:
@@ -1413,6 +1415,12 @@ components:
           $ref: "#/components/schemas/Area"
         research_group:
           type: string
+        minciencias_category:
+          type: [string, "null"]
+          enum: [A1, A, B, C, recognized, not_applicable, null]
+          description: |
+            Categoría Minciencias del grupo de investigación, tomada de la carga institucional. `not_applicable`
+            dice explícitamente que no aplica; `null` es sin información. Solo tiene sentido en los grupos.
         department:
           type: [string, "null"]
         presentation:
@@ -1489,6 +1497,8 @@ components:
           maxLength: 1000
         research_lines:
           type: array
+          description: Al menos una línea; una lista vacía responde 422 con `field` `research_lines`.
+          minItems: 1
           maxItems: 10
           items:
             type: string

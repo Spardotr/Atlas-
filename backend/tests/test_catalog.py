@@ -385,3 +385,33 @@ def test_kind_filter_rejects_an_unknown_kind(client):
 
     assert response.status_code == 422
     assert response.get_json()["field"] == "kind"
+
+
+# Minciencias category of research groups (migration 010) ---------------------------------------------
+
+
+def test_minciencias_category_is_in_the_record_and_the_catalog(client, conn):
+    group = insert_seedbed(conn, kind="research_group", minciencias_category="A1")
+    not_applicable = insert_seedbed(conn, kind="research_group", minciencias_category="not_applicable")
+    unknown = insert_seedbed(conn, kind="research_group")
+
+    record = client.get(f"/api/v1/seedbeds/{group}").get_json()
+    items = {i["id"]: i for i in client.get("/api/v1/seedbeds?kind=research_group").get_json()["items"]}
+
+    assert record["minciencias_category"] == "A1"
+    assert items[str(not_applicable)]["minciencias_category"] == "not_applicable"
+    assert items[str(unknown)]["minciencias_category"] is None
+
+
+@pytest.mark.parametrize("lines", [[], ["", "   "]])
+def test_hu30_director_cannot_leave_the_record_without_research_lines(app, conn, lines):
+    director = make_director(conn)
+    insert_line(conn, director["seedbed_id"], "Robótica móvil")
+    client = sign_in(app.test_client(), director["id"])
+    path = f"/api/v1/seedbeds/{director['seedbed_id']}"
+
+    response = client.patch(path, json={"research_lines": lines})
+
+    assert response.status_code == 422
+    assert response.get_json()["field"] == "research_lines"
+    assert app.test_client().get(path).get_json()["research_lines"] == ["Robótica móvil"]

@@ -13,18 +13,29 @@ from app.shared.auth import VICE_DEAN, Actor, require_role
 from app.shared.db import Database
 from app.shared.errors import ValidationFailed
 
-REQUIRED_COLUMNS = ("name", "area", "research_group", "director_email")
+REQUIRED_COLUMNS = ("name", "area", "research_group", "director_email", "research_lines")
 OPTIONAL_COLUMNS = (
     "acronym",
     "department",
     "director_name",
     "presentation",
     "requirements",
-    "research_lines",
     "col_code",
     "kind",
+    "minciencias_category",
 )
 KINDS = ("seedbed", "research_group")
+# Minciencias category of a research group. The file may use the stored value or its Spanish label.
+MINCIENCIAS_CATEGORIES = {
+    "a1": "A1",
+    "a": "A",
+    "b": "B",
+    "c": "C",
+    "recognized": "recognized",
+    "reconocido": "recognized",
+    "not_applicable": "not_applicable",
+    "no aplica": "not_applicable",
+}
 LIMITS = {
     "name": 200,
     "acronym": 30,
@@ -88,6 +99,11 @@ def parse_seedbeds_csv(content: bytes) -> list[dict[str, Any]]:
             values.pop("kind")  # absent: new records default to a semillero and existing ones keep their kind
         else:
             values["kind"] = values["kind"].lower()
+        if "minciencias_category" not in headers:
+            values.pop("minciencias_category")  # absent column: existing records keep their category
+        elif values["minciencias_category"] is not None:
+            raw = values["minciencias_category"]
+            values["minciencias_category"] = MINCIENCIAS_CATEGORIES.get(" ".join(_normalize(raw).split()), raw)
         errors = _validate(values)
         key = (values.get("col_code") or _normalize(values.get("name") or "")).lower()
         if key and key in seen:
@@ -117,17 +133,33 @@ def parse_seedbeds_csv(content: bytes) -> list[dict[str, Any]]:
 
 def _validate(values: dict[str, Any]) -> list[tuple[str, str]]:
     errors: list[tuple[str, str]] = []
-    labels = {"name": "el nombre", "area": "el área", "research_group": "el grupo", "director_email": "el correo del director"}
+    labels = {
+        "name": "el nombre",
+        "area": "el área",
+        "research_group": "el grupo",
+        "director_email": "el correo del director",
+        "research_lines": "la línea de investigación",
+    }
     for column in REQUIRED_COLUMNS:
         if not values.get(column):
             errors.append((column, f"Falta {labels[column]}."))
     for column, limit in LIMITS.items():
         if values.get(column) and len(values[column]) > limit:
             errors.append((column, f"Supera {limit} caracteres."))
+    # Every record has at least one research line (Vicedecanatura): "|" alone is still empty.
+    lines = values.get("research_lines")
+    if lines and not any(item.strip() for item in lines.split(LINE_SEPARATOR)):
+        errors.append(("research_lines", "Falta la línea de investigación."))
     if values.get("area") and values["area"] not in AREAS:
         errors.append(("area", f"El área «{values['area']}» no está en la lista de áreas del catálogo."))
     if values.get("kind") and values["kind"] not in KINDS:
         errors.append(("kind", f"El tipo «{values['kind']}» no es válido: usa seedbed o research_group."))
+    category = values.get("minciencias_category")
+    if category and category not in MINCIENCIAS_CATEGORIES.values():
+        errors.append((
+            "minciencias_category",
+            f"La categoría Minciencias «{category}» no es válida: usa A1, A, B, C, Reconocido o No aplica.",
+        ))
     if values.get("director_email") and not EMAIL.match(values["director_email"]):
         errors.append(("director_email", "El correo del director no es válido."))
     return errors

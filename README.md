@@ -114,7 +114,52 @@ Quedan pendientes la verificación en Pruebas de los correos de HU-18 y HU-21, l
 
 ## 3. Business case (visión industrial)
 
-> **Pendiente.** Sección a cargo del equipo.
+### 3.2 Impacto en el KPI principal
+
+El Hito 1 definió como indicador principal el tiempo de respuesta a una
+postulación, y Atlas lo implementa en HU-27: el porcentaje de postulaciones
+que el director decide dentro de las 48 horas siguientes al envío. Es el
+indicador principal porque mide justo lo que el proceso actual no puede
+ofrecer. Hoy la postulación viaja por correo y nadie registra cuándo se
+envió ni cuándo se respondió, de modo que la Facultad no puede exigir un
+plazo que no observa.
+
+| Campo | Definición |
+| --- | --- |
+| Indicador | Postulaciones respondidas en 48 horas o menos |
+| Fórmula | Postulaciones en plazo ÷ postulaciones medidas, por mes de envío en hora de Bogotá |
+| Línea base | No medible en el proceso actual |
+| Meta | 90 % |
+| Instrumento | Vista `analytics.application_response_time` → `GET /metrics` → tablero de la Vicedecanatura |
+| Frecuencia | Mensual, con ventana móvil de seis meses |
+| Umbral de alerta | KRI 1, cuando más del 15 % de las postulaciones del mes supera las 48 horas |
+| Responsable | Vicedecanatura de Investigación y Extensión |
+
+Cuenta como respuesta la decisión de aceptar o rechazar, en horas corridas.
+Abrir la postulación no cuenta, porque el estudiante no percibe esa lectura y tampoco obtiene una respuesta.
+Una postulación entra al cálculo solo cuando ya cumplió las 48 horas: las
+retiradas antes de ese plazo quedan fuera y las retiradas después cuentan
+como tardías. Un mes sin postulaciones medidas se muestra como «Sin datos»
+y no como 0 %, para que la ausencia de actividad no se lea como
+incumplimiento.
+
+El proceso actual no tiene línea base, debido a que se. La
+vinculación se tramitaba por correo entre el estudiante y el director, sin
+registro de fechas ni plazo acordado, así que no existe una serie contra la
+cual comparar. Esa ausencia es en sí misma el hallazgo del Hito 1: un proceso
+sin instrumento de medición es un proceso que nadie puede exigir. La primera
+medición real se toma en UAT, sobre postulaciones de estudiantes reales; el
+tablero ya está construido para tomarla y las pruebas del indicador están en
+`backend/tests/test_metrics.py`.
+
+Tres indicadores secundarios acompañan al principal en el mismo tablero.
+HU-24 sigue el crecimiento de postulaciones entre semestres y marca «Bajo la
+meta» por debajo del 30 %. HU-25 muestra qué proporción de las fichas fue
+verificada por su director, que es la condición para que el catálogo sea
+confiable. HU-26 muestra qué proporción de las postulaciones tiene
+autorización de tratamiento de datos registrada, y por diseño debería
+mantenerse en el 100 %: cualquier cifra menor indica un defecto, no una
+tendencia.
 
 ---
 

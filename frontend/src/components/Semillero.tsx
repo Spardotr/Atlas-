@@ -3,6 +3,7 @@ import { CheckCircle2, FileClock } from 'lucide-react'
 import type { Semillero } from '../types'
 import { convocatoriaAbierta, fmtFecha } from '../lib/utils'
 import { Badge } from './UI'
+import { useStore } from '../store'
 
 export const esGrupo = (s: Semillero) => s.tipo === 'grupo'
 
@@ -11,9 +12,12 @@ export function BadgeConvocatoria({ s }: { s: Semillero }) {
 }
 
 export function SelloFicha({ s }: { s: Semillero }) {
+  // Versión conectada: el verde queda solo para «Convocatoria abierta». En las pruebas de usabilidad un director
+  // no entendió por qué unas cosas eran verdes y otras no, cuando el verde decía dos cosas distintas.
+  const { modo } = useStore()
   return s.estadoFicha === 'Verificada' ? (
     <span className="inline-flex flex-wrap items-center gap-2 text-sm">
-      <Badge tone="verde" punto={false}>
+      <Badge tone={modo === 'api' ? 'outline' : 'verde'} punto={false}>
         <CheckCircle2 size={14} aria-hidden /> Verificada
       </Badge>
       <span className="text-unal-gris-oscuro">Actualizada el {fmtFecha(s.actualizadoEn)}</span>

@@ -17,6 +17,30 @@ export function addDias(base: Date, dias: number): string {
   return hoyISO(d)
 }
 
+/** La misma fecha del mes siguiente (o el último día de ese mes, si no existe: 31 de enero → 28 de febrero). */
+export function sumarMes(base: Date): string {
+  const d = new Date(base.getFullYear(), base.getMonth() + 1, 1)
+  const ultimo = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+  d.setDate(Math.min(base.getDate(), ultimo))
+  return hoyISO(d)
+}
+
+/** Días de calendario entre hoy y una fecha AAAA-MM-DD (0 si es hoy, negativo si ya pasó). */
+export function diasHasta(iso: string, hoy: Date = new Date()): number {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  const destino = Date.UTC(y, m - 1, d)
+  const origen = Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())
+  return Math.round((destino - origen) / 86400000)
+}
+
+/** «hoy», «mañana», «en 14 días» o «en 12 semanas» (solo semanas exactas a partir de 3). */
+export function enCuanto(dias: number): string {
+  if (dias === 0) return 'hoy'
+  if (dias === 1) return 'mañana'
+  if (dias >= 21 && dias % 7 === 0) return `en ${dias / 7} semanas`
+  return `en ${dias} días`
+}
+
 export function fmtFecha(iso: string): string {
   const [datePart] = iso.split('T')
   const [y, m, d] = datePart.split('-')

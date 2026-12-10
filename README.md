@@ -66,7 +66,7 @@ La matriz de *golden threads* del Hito 1 (GT-05 y GT-06) advirtió que el To-Be 
 | Hito | Observación | Corrección | Evidencia |
 | --- | --- | --- | --- |
 | 1 | Los requerimientos no funcionales se apoyaban casi solo en la Ley 1581. | La matriz técnica (RNF-T01 a RNF-T09, basada en ISO/IEC 25010) se trató como requisito del producto. | Sección 1.4 |
-| 2 | Depender menos de la IA. | **Pendiente: la redacta el equipo.** | — |
+| 2 | Depender menos de la IA. |Atendido en la [sección 4.2](#42-impacto-real-de-la-ia) | — |
 
 #### Cambios por las pruebas con estudiantes (Hito 2)
 
@@ -577,7 +577,11 @@ Atlas atiende de forma directa.
 
 ### 4.2 Impacto real de la IA
 
-Este proyecto nos dejo muchos aprendizajes con respecto al uso de la IA, en cuanto a la planeacion aprendimos que en sí la IA ayuda con tareas tecnicas, pero como no tiene todo el contexto nosotros fuimos los que tomamos las desiciones con respecto a quien se encarga de que, que tiempos establecemos, y como nos comunicamos. Si genero retrabajo en terminos de que lo que entregaba cada persona lo tenia que revisar cada persona antes de subirlo al repo, despues tenia que revisarlo el QA cuando estuviera subido al repo, tambien el PM tenia que revisarlo, como la IA se extiende en contenido (lo cual no es necesariamente malo), si gastamos tiempo revisando y corrigiendo lo que nos da la IA, el tiempo que nos ahorro si es mayor al que hubieramos gastado escribiendolo, sin embargo no es como que la IA nos quitara el trabajo. El profesor mas que nadie sabe lo que nos paso en el hito 1 con la ley de proteccion de datos en donde la IA se obsesiono y no revisamos correctamente que habia pasado. En si ayuda mucho la IA pero genera otro tipo de trabajo que no es escribir sino ver la base que es el ourput que nos da la IA y sobre ahi cambiar y corregir lo que puede estar mal.
+Este proyecto nos dejó muchos aprendizajes con respecto al uso de la IA. En cuanto a la planeación, aprendimos que la IA ayuda con tareas técnicas, pero, como no tiene todo el contexto, nosotros fuimos los que tomamos las decisiones sobre quién se encarga de qué, qué tiempos establecemos y cómo nos comunicamos.
+
+Sí generó retrabajo: lo que entregaba cada persona tenía que revisarlo ella misma antes de subirlo al repositorio; después lo revisaba el QA cuando ya estaba en el repositorio, y también el PM. Como la IA se extiende en contenido (lo cual no es necesariamente malo), sí gastamos tiempo revisando y corrigiendo lo que nos daba. Aun así, **el tiempo que nos ahorró es mayor que el que gastamos revisando**, aunque no es que la IA nos quitara el trabajo. El profesor más que nadie sabe lo que nos pasó en el Hito 1 con la ley de protección de datos, en donde la IA se obsesionó y no revisamos correctamente qué había pasado.
+
+En sí, la IA ayuda mucho, pero genera otro tipo de trabajo, que no es escribir sino revisar la base, que es el output que nos da la IA, y sobre ella cambiar y corregir lo que puede estar mal.
 
 ### 4.3 La interdisciplinariedad
 

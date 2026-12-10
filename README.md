@@ -575,6 +575,14 @@ Atlas atiende de forma directa.
 
 ## 4. Reflexión del equipo
 
+### 4.1 fricción entre el diseño y la implementacion
+
+Tuvimos muchos cambios sobre la marcha por una serie de situaciones, al principio habiamos acordado de hacerlo con Next.js con Nginx pero terminamos usando react para reutilizar el prototipo que nos dio V0 sin reescribirlo. Tambien habiamos dicho que el correo iba a ser por SMTP, gracias a que el Railway lo bloquea en sus planes economicos tuvimos que integrar el resend en HTTPS. 
+
+Tambien habian cosas que tuvimos que cambiar porque no teniamos el conocimiento al inicio, separamos los semilleros de los grupos de investigacion ya que los grupos no abren convocatorias, tuvimos que sumar mas areas y al final agregar la categoria que tenian los grupos segun Minciencias, todo eso no lo teniamos presupuestado.
+
+Las pruebas con los usuarios fueron muy utiles pero por eso mismo nos hizo replantearnos muchas cosas como que en la duracion para una convocatoria teniamos nosotros diseñado poner una fecha, cunado ellos piensan en duracion como "2 semanas" o "1 semana", la vicedecanatura pidio cosas que no estaban en el backlog como la categoria que anteriormente mencione de Minciencias y el espacio para ponencias. En conclusion hubo cosas que en la practica con usuarios reales fueron muy distintas a lo diseñado, y hubo cosas que al principio del semestre no sabiamos y conforme fuimos investigando y aprendiendo las fuimos implementando.
+
 ### 4.2 Impacto real de la IA
 
 Este proyecto nos dejó muchos aprendizajes con respecto al uso de la IA. En cuanto a la planeación, aprendimos que la IA ayuda con tareas técnicas, pero, como no tiene todo el contexto, nosotros fuimos los que tomamos las decisiones sobre quién se encarga de qué, qué tiempos establecemos y cómo nos comunicamos.

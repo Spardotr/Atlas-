@@ -337,6 +337,8 @@ descripción. El vínculo secundario está en el Eje 4, cuya estrategia busca
 «fortalecer, fomentar, divulgar y apoyar procesos investigativos y de
 extensión» (p. 30): la divulgación es la primera de las cuatro y es la que
 Atlas atiende de forma directa.
+
+
 ---
 
 ## 4. Reflexión del equipo

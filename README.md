@@ -237,7 +237,7 @@ como tardías. Un mes sin postulaciones medidas se muestra como «Sin datos»
 y no como 0 %, para que la ausencia de actividad no se lea como
 incumplimiento.
 
-El proceso actual no tiene línea base, debido a que se. La
+El proceso actual no tiene línea base, debido a que todo el proceso de postulación e ingreso a semillero se ha venido llevando a cabo de forma completamente manual y empírica, la
 vinculación se tramitaba por correo entre el estudiante y el director, sin
 registro de fechas ni plazo acordado, así que no existe una serie contra la
 cual comparar. Esa ausencia es en sí misma el hallazgo del Hito 1: un proceso
@@ -255,6 +255,88 @@ autorización de tratamiento de datos registrada, y por diseño debería
 mantenerse en el 100 %: cualquier cifra menor indica un defecto, no una
 tendencia.
 
+### 3.3 Del prototipo al MVP, y por qué construir Atlas
+
+Entre el prototipo del Hito 2 y el MVP final, tres decisiones de producto
+cambiaron por efecto de lo que hicieron los usuarios y no de lo que el equipo
+había planeado.
+
+La primera fue retirar el recomendador. La versión inicial incluía un
+cuestionario que sugería semilleros al estudiante antes de dejarlo explorar.
+Las sesiones mostraron que los participantes iban directo al buscador o a las
+áreas temáticas, y que el cuestionario se percibía como un paso previo
+obligatorio. El flujo de postulación quedó entonces sin cuestionario ni
+recomendación, y lo que era un error de «cuestionario incompleto» pasó a ser
+un formulario de postulación incompleto.
+
+La segunda fue rehacer el buscador. Cinco de los diez estudiantes tuvieron
+hallazgos en la tarea de búsqueda, y las frases recogidas en la ficha RITE
+apuntaban todas al mismo lugar: la consulta anterior quedaba en el campo, una
+búsqueda sin coincidencia exacta mostraba una pantalla vacía y la barra pesaba
+más que las áreas temáticas. La versión final subió las áreas por encima del
+campo de texto, agregó sugerencias mientras se escribe, filtros activos
+removibles y semilleros relacionados cuando no hay coincidencias. El análisis
+cuantitativo respalda la dirección del cambio: la correlación entre el número
+de clics y la facilidad de uso percibida fue de -0,74 (p = 0,014), es decir,
+cada clic de más costaba percepción de facilidad.
+
+La tercera fue de lenguaje. El botón con el que un director tomaba posesión de
+su ficha decía «Reclamar ficha», y el único docente del piloto lo interpretó
+como crear una ficha nueva. Hoy dice «Verificar mi ficha» y la pantalla explica
+que la ficha fue precargada desde Hermes. Es el cambio más barato de los tres
+y el que más tiempo ahorra, porque la tarea de verificar la ficha fue la única
+del piloto que requirió ayuda en 120 segundos.
+
+¿Por qué vale la pena construirlo? El trámite ya existe y ya se ejecuta: los
+estudiantes se vinculan a semilleros todos los semestres, por correo o por
+conversaciones de pasillo. Lo que no existe es el control. Nadie sabe cuántos
+estudiantes se quedaron sin respuesta, cuánto tardó la que sí llegó, ni con
+qué autorización se trataron sus datos personales. La universidad ya está
+pagando el costo de ese proceso en abandono y en trabajo repetido de los
+directores; lo que no está recibiendo a cambio es información para
+gestionarlo. Atlas no agrega un trámite nuevo: le pone registro, plazo y
+responsable a uno que la Resolución 670 ya obliga y que hoy ocurre fuera de
+todo sistema. Si no se construye, las 75 fichas de semilleros y grupos de la
+Facultad siguen siendo información que existe pero que el estudiante no
+encuentra, y el director sigue siendo el único canal de un proceso que lo
+desborda.
+
+### 3.4 Roadmap y alineación institucional
+
+| Horizonte | Qué | Disparador | Soporte |
+| --- | --- | --- | --- |
+| Ahora | Crear el ambiente UAT, sacar la aplicación de Google del modo de prueba, verificar en Pruebas los correos de HU-18 y HU-21, crear un rol de base de datos sin permiso para desactivar el trigger de `audit_event`, y definir el correo de la Vicedecanatura, el contacto de `/ayuda` y el plazo de HU-22 | Que la Vicedecanatura autorice la carga de fichas reales con una cuenta con rol asignado en `VICE_DEAN_EMAILS` | README §2 |
+| Siguiente | Integrar con Hermes para eliminar la digitación manual que hoy hace el director después de aceptar a un estudiante | Que la dependencia que administra Hermes habilite una interfaz de escritura | Resolución 670, art. 9 |
+| 1 a 3 años | Generalizar la carga inicial más allá de un CSV por facultad, para otras sedes, y pasar de cuatro indicadores puntuales a series históricas | Que el volumen supere lo que sostienen las vistas calculadas al vuelo | README §2 |
+
+Los horizontes se disparan por condiciones y no por fechas, porque ninguna de
+las tres depende del equipo que construyó el sistema. El trabajo del primer
+horizonte está declarado en el manual de mantenimiento desde antes de esta
+entrega, no se descubrió al escribir este capítulo.
+
+La integración con Hermes merece una aclaración de alcance. El artículo 9 de
+la Resolución 670 establece que el trámite de vinculación se realiza a través
+de Hermes, y Atlas no se integra con ese sistema: solo consulta su información
+pública para la carga inicial de fichas. En consecuencia, el proceso To-Be de
+Atlas termina en la decisión del director, y el registro formal lo hace él
+mismo en Hermes. Esa digitación aparece explícitamente en el diagrama To-Be
+como tarea manual fuera del alcance del MVP. Fue una decisión, no un olvido:
+integrarse con Hermes exige una interfaz de escritura que hoy no existe y una
+autorización que no depende de la Facultad.
+
+En cuanto a la alineación institucional, el Plan de Acción de la Sede Bogotá
+2025-2027 menciona los semilleros de investigación en su Eje 1 dentro de una
+enumeración de capacidades de la Sede, pero no les asigna una meta ni un
+proyecto propio. El vínculo de Atlas con el plan es más preciso en otro lugar.
+El Eje 5, «Administración al servicio de la vida académica», plantea
+«modernizar sistemas informáticos y garantizar interoperabilidad» (p. 35) e
+incluye la iniciativa «Simplificación y Automatización de Procesos» (p. 38);
+Atlas toma un trámite que ocurría en correos personales y lo convierte en un
+proceso con registro, plazo y autorización de datos, que es exactamente esa
+descripción. El vínculo secundario está en el Eje 4, cuya estrategia busca
+«fortalecer, fomentar, divulgar y apoyar procesos investigativos y de
+extensión» (p. 30): la divulgación es la primera de las cuatro y es la que
+Atlas atiende de forma directa.
 ---
 
 ## 4. Reflexión del equipo

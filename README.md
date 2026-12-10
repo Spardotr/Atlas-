@@ -127,6 +127,8 @@ Los cambios de la convocatoria y del diálogo de decisión no se han vuelto a pr
 | GT-03: la meta de reducir 3 pasos se contradecía con el To-Be y no tenía indicador. | Sin indicador. El tablero mide crecimiento, tiempo de respuesta, fichas verificadas y autorizaciones, pero no la cantidad de pasos. |
 | GT-08: el OST incluía «Reemplazo total del sistema», contrario al alcance. | Resuelto en el producto: Atlas no reemplaza ni modifica Hermes, y el registro en Hermes lo hace el director. |
 
+El registro completo de cambios, con fecha, motivo, commit y evidencia, está en el [CHANGELOG](CHANGELOG.md).
+
 ### 1.3 Trazabilidad final
 
 Cada fila va del requerimiento del backlog del Hito 1 a la pantalla, la ruta de la API y las tablas que usa. La última columna indica el archivo de `backend/tests/` donde están sus pruebas, nombradas con el ID de la historia. Todas las rutas van bajo `/api/v1`.

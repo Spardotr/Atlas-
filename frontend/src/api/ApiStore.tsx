@@ -11,6 +11,7 @@ import {
   aPerfil,
   aPostulacionDeDirector,
   aPostulacionDeEstudiante,
+  aProductoApi,
   aSemillero,
   aSesion,
   horaBogota,
@@ -416,6 +417,47 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
     [toast, avisarError],
   )
 
+  // Ponencias y trabajos de los estudiantes -----------------------------------------------------
+
+  const cargarFicha: Store['cargarFicha'] = useCallback(
+    async (id) => {
+      await refrescarSemillero(id).catch(() => undefined) // si falla, la ficha sigue con los datos del catálogo
+    },
+    [refrescarSemillero],
+  )
+
+  const guardarTrabajo: Store['guardarTrabajo'] = useCallback(
+    async (semilleroId, datos, id) => {
+      try {
+        const body = aProductoApi(datos)
+        if (id) await api(`/products/${id}`, { method: 'PATCH', body })
+        else await api(`/seedbeds/${semilleroId}/products`, { method: 'POST', body })
+        await refrescarSemillero(semilleroId)
+        toast(id ? 'Trabajo actualizado' : 'Trabajo publicado en la ficha')
+        return true
+      } catch (e) {
+        avisarError(e)
+        return false
+      }
+    },
+    [refrescarSemillero, toast, avisarError],
+  )
+
+  const borrarTrabajo: Store['borrarTrabajo'] = useCallback(
+    async (semilleroId, id) => {
+      try {
+        await api(`/products/${id}`, { method: 'DELETE' })
+        await refrescarSemillero(semilleroId)
+        toast('Trabajo quitado de la ficha')
+        return true
+      } catch (e) {
+        avisarError(e)
+        return false
+      }
+    },
+    [refrescarSemillero, toast, avisarError],
+  )
+
   // Funciones del prototipo que la API del MVP no cubre: las pantallas las ocultan en modo API.
   const noDisponible = useCallback(() => toast('Esta función no está disponible en esta versión.'), [toast])
 
@@ -455,6 +497,9 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       actualizarSemillero,
       actualizarConvocatoria,
       reclamarFicha,
+      cargarFicha,
+      guardarTrabajo,
+      borrarTrabajo,
       actualizarPerfil,
       eliminarPerfil,
       resetear: noDisponible,
@@ -462,7 +507,8 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
     [
       opcionesLogin, sesion, perfil, semilleros, areasConSemilleros, postulaciones, autorizaciones, avisos, metricas, toasts, showHU, privacidadOk,
       toast, loginAs, logout, declararMayorEdad, autorizar, autorizacionVigente, revocar, pedirAviso, cancelarAviso, enviarPostulacion, abrirPostulacion, decidir,
-      noDisponible, actualizarSemillero, actualizarConvocatoria, reclamarFicha, actualizarPerfil, eliminarPerfil,
+      noDisponible, actualizarSemillero, actualizarConvocatoria, reclamarFicha, cargarFicha, guardarTrabajo, borrarTrabajo,
+      actualizarPerfil, eliminarPerfil,
     ],
   )
 

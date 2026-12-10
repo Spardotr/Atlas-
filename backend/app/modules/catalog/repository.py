@@ -136,3 +136,56 @@ def insert(conn: Connection, values: Mapping[str, Any]) -> UUID:
         dict(values),
     ).fetchone()
     return row["id"]
+
+
+# Talks and student works of a record (migration 011) -----------------------------------------------
+
+PRODUCT_COLUMNS = (
+    "p.id, p.seedbed_id, p.product_type, p.title, p.venue, p.year, p.url, p.authors, p.authors_public, "
+    "p.created_at, p.updated_at"
+)
+
+
+def products_for(conn: Connection, seedbed_id: UUID) -> list[dict[str, Any]]:
+    """Most recent first; within a year, the last one added first."""
+    return conn.execute(
+        f"SELECT {PRODUCT_COLUMNS} FROM product p WHERE p.seedbed_id = %s ORDER BY p.year DESC, p.created_at DESC, p.id",
+        (seedbed_id,),
+    ).fetchall()
+
+
+def count_products(conn: Connection, seedbed_id: UUID) -> int:
+    return conn.execute("SELECT count(*) AS n FROM product WHERE seedbed_id = %s", (seedbed_id,)).fetchone()["n"]
+
+
+def get_product(conn: Connection, product_id: UUID, *, for_update: bool = False) -> dict[str, Any] | None:
+    lock = " FOR UPDATE" if for_update else ""
+    return conn.execute(f"SELECT {PRODUCT_COLUMNS} FROM product p WHERE p.id = %s{lock}", (product_id,)).fetchone()
+
+
+def insert_product(conn: Connection, seedbed_id: UUID, values: Mapping[str, Any]) -> UUID:
+    columns = ["seedbed_id", *values]
+    row = conn.execute(
+        sql.SQL("INSERT INTO product ({}) VALUES ({}) RETURNING id").format(
+            sql.SQL(", ").join(map(sql.Identifier, columns)),
+            sql.SQL(", ").join(sql.Placeholder(column) for column in columns),
+        ),
+        {**values, "seedbed_id": seedbed_id},
+    ).fetchone()
+    return row["id"]
+
+
+def update_product(conn: Connection, product_id: UUID, values: Mapping[str, Any]) -> None:
+    if not values:
+        return
+    assignments = sql.SQL(", ").join(
+        sql.SQL("{} = {}").format(sql.Identifier(column), sql.Placeholder(column)) for column in values
+    )
+    conn.execute(
+        sql.SQL("UPDATE product SET {} WHERE id = {}").format(assignments, sql.Placeholder("id")),
+        {**values, "id": product_id},
+    )
+
+
+def delete_product(conn: Connection, product_id: UUID) -> None:
+    conn.execute("DELETE FROM product WHERE id = %s", (product_id,))

@@ -7,11 +7,14 @@ import {
   aMetricas,
   aPerfil,
   aPostulacionDeDirector,
+  aProductoApi,
   aSemillero,
+  aTrabajo,
   semestreNumero,
   semestreTexto,
   type ApiMe,
   type ApiMetrics,
+  type ApiProduct,
   type ApiSeedbed,
 } from '../api/mappers'
 
@@ -210,5 +213,162 @@ describe('Semilleros y grupos de investigación van separados', () => {
     expect(tarjeta).not.toHaveTextContent('Convocatoria')
     expect(screen.queryByRole('link', { name: /Semillero Semillero de robótica/ })).not.toBeInTheDocument()
     expect(screen.getByTestId('contador')).toHaveTextContent('1 grupos de investigación')
+  })
+})
+
+
+describe('Ponencias y trabajos de los estudiantes', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const PONENCIA: ApiProduct = {
+    id: 'p1',
+    product_type: 'talk',
+    title: 'Navegación autónoma en invernaderos',
+    venue: 'Encuentro Nacional de Semilleros 2026',
+    year: 2026,
+    url: 'https://repositorio.unal.edu.co/handle/123',
+    authors: null,
+  }
+  const TESIS: ApiProduct = { ...PONENCIA, id: 'p2', product_type: 'thesis', title: 'Control de un brazo', venue: null, year: 2025, url: null, authors: 'Ana Pérez' }
+
+  function backend(rutas: Record<string, unknown>, me: ApiMe | null = null) {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      const ruta = url.replace('/api/v1', '')
+      const cuerpos: Record<string, unknown> = {
+        '/auth/options': { google: true, dev_login: false },
+        '/areas': { items: ['Robótica y control'] },
+        '/seedbeds?page=1': { items: [FICHA], page: 1, page_size: 20, total: 1 },
+        ...(me ? { '/me': me, [`/seedbeds/${FICHA.id}/applications`]: { items: [] } } : {}),
+        ...rutas,
+      }
+      if (!(ruta in cuerpos)) {
+        const cuerpo = { code: 'authentication_required', message: 'Debes iniciar sesión para continuar.', field: null }
+        return new Response(JSON.stringify(cuerpo), { status: 401, headers: { 'Content-Type': 'application/json' } })
+      }
+      const status = init?.method === 'POST' ? 201 : 200
+      return new Response(JSON.stringify(cuerpos[ruta]), { status, headers: { 'Content-Type': 'application/json' } })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function abrir(ruta: string) {
+    render(
+      <MemoryRouter initialEntries={[ruta]}>
+        <ApiStoreProvider>
+          <AppRoutes />
+        </ApiStoreProvider>
+      </MemoryRouter>,
+    )
+  }
+
+  it('traduce los trabajos en ambos sentidos', () => {
+    expect(aTrabajo(PONENCIA)).toEqual({
+      id: 'p1',
+      tipo: 'Ponencia',
+      titulo: 'Navegación autónoma en invernaderos',
+      evento: 'Encuentro Nacional de Semilleros 2026',
+      anio: 2026,
+      enlace: 'https://repositorio.unal.edu.co/handle/123',
+      autores: undefined,
+      publicarAutores: undefined,
+    })
+    expect(aProductoApi({ tipo: 'Trabajo de grado', titulo: ' Brazo ', anio: 2025, autores: '  ', publicarAutores: true })).toEqual({
+      product_type: 'thesis',
+      title: 'Brazo',
+      venue: null,
+      year: 2025,
+      url: null,
+      authors: null,
+      authors_public: false,
+    })
+    expect(aSemillero(FICHA).trabajos).toBeUndefined()
+  })
+
+  it('la ficha pública lee del detalle y muestra los trabajos, con autores solo si autorizaron', async () => {
+    backend({ [`/seedbeds/${FICHA.id}`]: { ...FICHA, products: [PONENCIA, TESIS] } })
+    abrir(`/semilleros/${FICHA.id}`)
+
+    const seccion = (await screen.findByRole('heading', { name: 'Ponencias y trabajos de los estudiantes' })).closest('section')!
+    expect(seccion).toHaveTextContent('Encuentro Nacional de Semilleros 2026 · 2026')
+    expect(seccion).toHaveTextContent('Trabajo de grado')
+    expect(seccion).toHaveTextContent('Autores: Ana Pérez')
+    expect(screen.getByRole('link', { name: /Navegación autónoma en invernaderos/ })).toHaveAttribute('href', PONENCIA.url)
+    expect(seccion.textContent!.match(/Autores:/g)).toHaveLength(1)
+  })
+
+  it('sin trabajos, la ficha no muestra la sección', async () => {
+    backend({ [`/seedbeds/${FICHA.id}`]: { ...FICHA, products: [] } })
+    abrir(`/semilleros/${FICHA.id}`)
+
+    expect(await screen.findByRole('heading', { name: 'Robótica y Control Móvil' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Ponencias y trabajos de los estudiantes' })).not.toBeInTheDocument()
+  })
+
+  it('el director publica un trabajo; los autores solo se publican si lo marca', async () => {
+    const director: ApiMe = {
+      id: 'd1',
+      email: 'director.demo@unal.edu.co',
+      full_name: 'Prof. Martín Salcedo',
+      program: null,
+      semester: null,
+      role: 'director',
+      adult_declared_at: null,
+      seedbeds: [{ id: FICHA.id, name: FICHA.name }],
+    }
+    const fetchMock = backend(
+      {
+        [`/seedbeds/${FICHA.id}`]: { ...FICHA, products: [] },
+        [`/seedbeds/${FICHA.id}/products`]: { ...TESIS, authors_public: false },
+      },
+      director,
+    )
+    abrir('/director/ficha')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Agregar trabajo' }))
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'Trabajo de grado' } })
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Control de un brazo' } })
+    fireEvent.change(screen.getByLabelText('Año'), { target: { value: '2025' } })
+    fireEvent.change(screen.getByLabelText(/^Autores/), { target: { value: 'Ana Pérez' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar trabajo' }))
+
+    await screen.findByText('Trabajo publicado en la ficha')
+    const llamadas = fetchMock.mock.calls as unknown as [string, RequestInit | undefined][]
+    const post = llamadas.find(([url, init]) => url.endsWith(`/seedbeds/${FICHA.id}/products`) && init?.method === 'POST')!
+    expect(JSON.parse(post[1]!.body as string)).toEqual({
+      product_type: 'thesis',
+      title: 'Control de un brazo',
+      venue: null,
+      year: 2025,
+      url: null,
+      authors: 'Ana Pérez',
+      authors_public: false,
+    })
+  })
+
+  it('el formulario del director valida título, año y enlace antes de enviar', async () => {
+    const director: ApiMe = {
+      id: 'd1',
+      email: 'director.demo@unal.edu.co',
+      full_name: 'Prof. Martín Salcedo',
+      program: null,
+      semester: null,
+      role: 'director',
+      adult_declared_at: null,
+      seedbeds: [{ id: FICHA.id, name: FICHA.name }],
+    }
+    const fetchMock = backend({ [`/seedbeds/${FICHA.id}`]: { ...FICHA, products: [] } }, director)
+    abrir('/director/ficha')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Agregar trabajo' }))
+    fireEvent.change(screen.getByLabelText('Año'), { target: { value: '1800' } })
+    fireEvent.change(screen.getByLabelText(/^Enlace/), { target: { value: 'javascript:alert(1)' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar trabajo' }))
+
+    expect(await screen.findByText('Escribe el título.')).toBeInTheDocument()
+    expect(screen.getByText(/Escribe un año entre 1950/)).toBeInTheDocument()
+    expect(screen.getByText(/Escribe un enlace válido/)).toBeInTheDocument()
+    const llamadas = fetchMock.mock.calls as unknown as [string, RequestInit | undefined][]
+    expect(llamadas.some(([, init]) => init?.method === 'POST')).toBe(false)
   })
 })

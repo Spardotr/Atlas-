@@ -70,3 +70,25 @@ def _attach_calls(items: list[dict[str, Any]]) -> None:
         if call is not None:
             call = {**call, "accepted": accepted.get(call["id"], 0)}
         item["call"] = call
+
+
+# Talks and student works (migration 011) ------------------------------------------------------------
+
+
+@bp.post("/seedbeds/<uuid:seedbed_id>/products")
+@login_required
+def add_product(actor: Actor, seedbed_id: UUID) -> tuple[dict[str, Any], int]:
+    return container().catalog.add_product(actor, seedbed_id, json_object()), 201
+
+
+@bp.patch("/products/<uuid:product_id>")
+@login_required
+def update_product(actor: Actor, product_id: UUID) -> dict[str, Any]:
+    return container().catalog.update_product(actor, product_id, json_object())
+
+
+@bp.delete("/products/<uuid:product_id>")
+@login_required
+def delete_product(actor: Actor, product_id: UUID) -> tuple[str, int]:
+    container().catalog.delete_product(actor, product_id)
+    return "", 204

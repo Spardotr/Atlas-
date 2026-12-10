@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CalendarClock, MessageCircle, Users } from 'lucide-react'
 import { useStore } from '../store'
@@ -6,6 +7,7 @@ import { Alerta, Badge, HU } from '../components/UI'
 import { BadgeConvocatoria, SelloFicha, TarjetaSemillero, esGrupo } from '../components/Semillero'
 import AvisoConvocatoria from '../components/AvisoConvocatoria'
 import NoPermiso from '../components/NoPermiso'
+import { ListaTrabajos } from '../components/Trabajos'
 
 function Dato({ etiqueta, children, hu }: { etiqueta: string; children: React.ReactNode; hu?: string }) {
   return (
@@ -25,8 +27,12 @@ export default function Ficha() {
   const { id } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
-  const { semilleros, role, sesion, modo } = useStore()
+  const { semilleros, role, sesion, modo, cargarFicha } = useStore()
   const s = semilleros.find((x) => x.id === id)
+  // Versión conectada: el catálogo no trae los trabajos; se leen del detalle de la ficha.
+  useEffect(() => {
+    if (modo === 'api' && id) void cargarFicha(id)
+  }, [modo, id, cargarFicha])
 
   if (!s) return <NoPermiso mensaje="No encontramos este semillero" />
 
@@ -172,6 +178,13 @@ export default function Ficha() {
         </aside>
         )}
       </div>
+
+      {s.trabajos && s.trabajos.length > 0 && (
+        <section aria-labelledby="trabajos" className="card mt-6">
+          <h2 id="trabajos" className="section-title mb-3">Ponencias y trabajos de los estudiantes</h2>
+          <ListaTrabajos trabajos={s.trabajos} />
+        </section>
+      )}
 
       {relacionados.length > 0 && (
         <section className="mt-10" aria-labelledby="otros">

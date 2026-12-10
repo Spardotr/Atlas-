@@ -80,7 +80,7 @@ La prueba RITE del Hito 2, con 10 estudiantes y 1 docente, dejó 8 hallazgos, de
 
 #### Cambios por las pruebas con directores y la Vicedecanatura (diciembre de 2026)
 
-Sobre la versión conectada se probaron cuatro tareas con 3 directores de semillero y se entrevistó a la Vicedecanatura de Investigación y Extensión.
+Sobre la versión conectada se probaron cuatro tareas con 3 directores de semillero y se entrevistó a la Vicedecanatura de Investigación y Extensión. Las grabaciones de las pruebas y las entrevistas están en [esta carpeta de Google Drive](https://drive.google.com/drive/folders/1zzHP633ZDwt_1zEWPy7KW0j9YW8DsSB1?usp=sharing).
 
 | Tarea | P1 | P2 | P3 | Mediana | Piloto del Hito 2 (n = 1) |
 | --- | --- | --- | --- | --- | --- |
@@ -176,10 +176,10 @@ SP-01 (validar con la DNED la autenticación) no tiene código: es una gestión 
 
 | RNF del Hito 1 | Meta | Estado | Evidencia o pendiente |
 | --- | --- | --- | --- |
-| RNF-T01 Tiempo de respuesta | ≤ 600 ms en el P95 para catálogo y búsqueda | Cumple en local | `test_hu01_hu02_answer_within_600_ms_at_p95`, contra PostgreSQL real |
+| RNF-T01 Tiempo de respuesta | ≤ 600 ms en el P95 para catálogo y búsqueda | Cumple en local y en Pruebas | En local, `test_hu01_hu02_answer_within_600_ms_at_p95`, contra PostgreSQL real. En Pruebas (10 de diciembre de 2026), 60 consultas seguidas por ruta desde Bogotá a `/seedbeds`, `/seedbeds?q=robotica` y `/seedbeds?page=2`: P95 de 245 a 358 ms con la red incluida. Es un solo cliente; la carga la cubre RNF-T02 |
 | RNF-T02 Concurrencia | 100 usuarios simultáneos con respuesta ≤ 1,2 s | Sin medir | Falta una prueba de carga en Pruebas |
 | RNF-T03 Consumo de recursos | CPU y memoria ≤ 70 % | Sin medir | Railway muestra las métricas, pero nadie las ha revisado contra la meta |
-| RNF-T04 Disponibilidad | 99,5 % | Sin medir | Existe `GET /health`, pero no hay un monitor externo que registre la disponibilidad |
+| RNF-T04 Disponibilidad | 99,5 % | En medición | Monitor externo de UptimeRobot sobre `https://atlasunal.co` desde el 10 de diciembre de 2026, cada 5 minutos: 100 % y 0 incidentes hasta ahora, con 137 ms de respuesta promedio. Hacen falta al menos 30 días para concluir, y conviene un segundo monitor sobre `/api/v1/health`, que también revisa la base |
 | RNF-T05 Respaldos | Diarios, con RPO de 24 h y RTO menor a 2 h | Sin documentar | Falta definir y probar la restauración de la base |
 | RNF-T06 Cobertura de pruebas | ≥ 75 % | Sin medir | 334 pruebas de backend con el ID de su historia, pero la cobertura no se calcula |
 | RNF-T07 Análisis estático | 0 vulnerabilidades altas o críticas en CI | No cumple | GitHub Actions ejecuta las pruebas, pero no un análisis estático |

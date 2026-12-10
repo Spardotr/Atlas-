@@ -113,7 +113,101 @@ Quedan pendientes la verificación en Pruebas de los correos de HU-18 y HU-21, l
 ---
 
 ## 3. Business case (visión industrial)
+### 3.1 Análisis de Costos
+#### 3.1.1 Justificación Estratégica: ¿Por qué es necesario construir Atlas?
 
+En la Facultad de Ingeniería de la Universidad Nacional de Colombia operan **75 unidades de investigación** (60 grupos y 15 semilleros) que constituyen el núcleo de la formación investigativa estudiantil. Sin embargo, el diagnóstico del proceso actual (*As-Is*) evidenció que el ecosistema institucional presenta una fragmentación crítica entre la información oficial y la operación cotidiana:
+
+* **Invisibilidad operativa y deserción temprana:** El sistema institucional *Hermes* funciona como un repositorio administrativo estático que no gestiona convocatorias abiertas ni postulaciones estudiantiles. Como consecuencia, los estudiantes desconocen qué grupos tienen cupos activos, qué perfiles buscan o cómo vincularse, generando una barrera de entrada que frena el crecimiento de los semilleros.
+* **Sobrecarga administrativa a los docentes:** Al no existir un canal estructurado de postulación, los directores de grupo y coordinadores de semillero deben atender solicitudes informales vía correo electrónico, solicitar reiteradamente información básica incompleta (programa curricular, avance, intereses) y depurar manualmente cada candidatura.
+* **Pérdida de trazabilidad institucional:** La ausencia de un flujo centralizado impide a la Vicedecanatura de Investigación y Extensión medir indicadores clave como la tasa de conversión de postulantes, los tiempos de respuesta docente o la demanda real por áreas de conocimiento.
+
+Construir **Atlas** no responde únicamente a una mejora estética de interfaz, sino a la necesidad de cerrar la brecha operativa entre la oferta investigativa de la Facultad y el estudiantado, alineando la operación diaria con los objetivos del *Balanced Scorecard* institucional: incrementar en un **30% semestral** las postulaciones efectivas, alcanzar una **adopción docente del 85%** y garantizar **tiempos de respuesta inferiores a 48 horas**.
+
+---
+
+#### 3.1.2 Evolución del Sistema: Cambios entre el Hito 1 (Prototipo) y la Versión Final
+
+Entre el prototipo validado en el Hito 1 y la versión desplegada, el sistema evolucionó de una maqueta conceptual a una plataforma completa, incorporando ajustes arquitectónicos y funcionales derivados de la validación con usuarios:
+
+* **Despliegue en entorno productivo y dominio institucional:** Se migró de entornos locales de prueba hacia una infraestructura en la nube sobre **Railway Pro** con servidor web **Caddy**, base de datos **PostgreSQL** persistente y el dominio propio, garantizando disponibilidad continua y cifrado HTTPS.
+* **Autenticación institucional segura:** Se integró **Google OAuth** restringido al dominio institucional, eliminando registros externos no autorizados y asegurando la identidad tanto de estudiantes postulantes como de docentes directores.
+* **Motor de notificaciones transaccionales:** Se incorporó **Resend** para automatizar el envío de alertas por correo electrónico ante cambios de estado en las postulaciones (recepción, preselección, aceptación o rechazo), resolviendo el vacío de retroalimentación identificado en el proceso *As-Is*.
+* **Ciclo completo de gestión de convocatorias y postulaciones:** Se consolidó el flujo *To-Be* de extremo a extremo, permitiendo a los directores configurar cupos, fechas de cierre automático y requisitos específicos, y gestionar cada candidatura desde un panel unificado con un solo clic.
+
+---
+
+#### 3.1.3 Supuestos Metodológicos y Estructura de Costos (CAPEX y OPEX)
+
+Para evaluar la viabilidad económica del proyecto bajo estándares del sector público colombiano, se adoptaron los siguientes parámetros de referencia:
+
+* **Tasa de Cambio (TRM):** `$3.523,00 COP/USD` (Banco de la República / SFC, referencia diciembre de 2026). Los valores de servicios en la nube no incluyen IVA ni comisiones bancarias internacionales.
+* **Tasa Social de Descuento:** `9,0% Efectivo Anual (E.A.)`, establecida oficialmente por el Departamento Nacional de Planeación (DNP) mediante la Resolución 1092 de 2022 para la evaluación de proyectos de inversión del sector público general.
+* **Valoración del Talento Humano:**
+  1. **Hora de ingeniería de desarrollo (CAPEX):** `$31.925 COP/hora` (referencia mercado desarrollador junior en Colombia, Indeed).
+  2. **Hora de soporte y mantenimiento TIC (OPEX):** `$18.095 COP/hora` (equivalente a una asignación mensual de `$3.800.000 COP / 210 horas laborales`).
+  3. **Hora docente investigador UNAL:** `$62.056 COP/hora` (equivalente a un salario promedio de docente de planta de `$13.031.657 COP / 210 horas laborales`).
+* **Parámetros de Eficiencia Operativa (Prueba Piloto):** Se parte de un tiempo promedio *As-Is* de **25 minutos** por postulación gestionada por correo frente a **5 minutos** en Atlas, más un ahorro estimado de **4 horas/año** por unidad activa en difusión y depuración de dudas frecuentes (2 horas por semestre).
+
+#### A. Inversión Inicial (CAPEX)
+
+El modelo distingue entre el **CAPEX Valorizado** (costo de oportunidad del desarrollo realizado por el equipo académico) y el **CAPEX Desembolsable UNAL** (erogación efectiva requerida por la Universidad para recibir y operar el sistema):
+
+| Rubro CAPEX | Cantidad | Costo Unitario (COP) | Total (COP) | Naturaleza del Costo |
+| :--- | :--- | :--- | :--- | :--- |
+| Ingeniería y Desarrollo MVP (7 integrantes) | 900 horas | $31.925 | $28.732.500 | Costo hundido académico (Equipo) |
+| Puesta en marcha y capacitación a Facultad | 40 horas | $18.095 | $723.810 | Costo hundido académico (Equipo) |
+| Licencias de IA usadas en desarrollo | 1 global | $50.000 | $50.000 | Costo hundido académico (Equipo) |
+| Registro inicial dominio `atlasunal.co` (Año 1) | 1 año (US$5) | $17.615 | $17.615 | Desembolso real institucional (UNAL) |
+| **TOTAL CAPEX VALORIZADO** | — | — | **$29.523.925** | **Inversión equivalente completa** |
+| **TOTAL CAPEX DESEMBOLSABLE UNAL** | — | — | **$17.615** | **Inversión efectiva de la Facultad** |
+
+#### B. Costos Operativos Recurrentes (OPEX)
+
+El funcionamiento anual contempla alojamiento en la nube, renovación del dominio a partir del segundo año y horas de soporte técnico del Proyecto TIC de la Facultad:
+
+| Componente OPEX | Tarifa Base | Costo Mensual (COP) | Costo Anual (COP) | Detalle Operativo |
+| :--- | :--- | :--- | :--- | :--- |
+| Railway Pro (Servidores y BD PostgreSQL) | US$24 / mes | $84.552 | $1.014.624 | Ambientes de Pruebas, UAT y Producción |
+| Resend Plan Gratis / Pro (Correo transaccional) | US$0 / US$20 mes | $0 / $70.460 | $0 / $845.520 | Gratis hasta 3.000 correos/mes; Pro en Esc. Optimista |
+| Google OAuth y Stack (React, Flask, Caddy) | US$0 / mes | $0 | $0 | Software libre y autenticación institucional |
+| Renovación dominio `atlasunal.co` (Años 2 y 3) | US$30 / US$35 año | $8.808 / $10.275 | $105.690 / $123.305 | Namecheap estándar (mínimo Base / máximo Opt.) |
+| Mantenimiento técnico recurrente | 8 horas / mes | $144.762 | $1.737.143 | 96 horas/año (Proyecto TIC Facultad) |
+| Soporte a usuarios recurrente | 4 horas / mes | $72.381 | $868.571 | 48 horas/año (Proyecto TIC Facultad) |
+| **TOTAL OPEX (Escenarios Pesimista y Base)** | — | **$310.502** | **$3.726.028** | **Plan Resend gratis + dominio mínimo** |
+| **TOTAL OPEX (Escenario Optimista)** | — | **$382.430** | **$4.589.163** | **Incluye Resend Pro + dominio máximo** |
+
+---
+
+### 3.1.4 Análisis de Escenarios, ROI y Valor Presente Neto (VPN a 3 Años)
+
+Se modelaron tres escenarios operativos a un horizonte de 3 años variando el nivel de adopción docente (sobre las 75 unidades) y el volumen anual de postulaciones:
+
+| Indicador Financiero | Escenario Pesimista (25% adop.) | Escenario Base (50% adop.) | Escenario Optimista (80% adop.) |
+| :--- | :--- | :--- | :--- |
+| Unidades activas en Atlas (Grupos/Semilleros) | 19 unidades | 38 unidades | 60 unidades |
+| Postulaciones gestionadas (Año 1 / Crec. anual) | 75 (+10%/año) | 175 (+15%/año) | 250 (+20%/año) |
+| Horas docentes liberadas en Año 1 | 101 horas | 210 horas | 323 horas |
+| Valor Económico del Tiempo Liberado (Año 1) | $6.267.606 | $13.031.657 | $20.043.930 |
+| Costo Operativo Anual (OPEX) | $3.726.028 | $3.726.028 | $4.589.163 |
+| Flujo Neto Operativo Año 1 (Beneficio - OPEX) | +$2.541.578 | +$9.305.629 | +$15.454.766 |
+| ROI Operativo Anual (Flujo Neto / OPEX) | 68,2% | 249,7% | 336,8% |
+| Payback sobre CAPEX Valorizado | 139,4 meses | 38,1 meses | 22,9 meses |
+| Payback sobre Desembolso UNAL ($17.615) | < 1 mes (0,08 m) | < 1 mes (0,02 m) | < 1 mes (0,01 m) |
+| **VPN a 3 Años (Sobre CAPEX Valorizado, 9%)** | **-$22.679.622** | **-$4.538.756** | **+$12.257.543** |
+| **VPN a 3 Años (Sobre Desembolso UNAL, 9%)** | **+$6.826.687** | **+$24.967.554** | **+$41.763.852** |
+
+---
+
+### 3.1.5 Flujo de Caja Real vs. Capacidad Docente Liberada
+
+Para una correcta toma de decisiones por parte de la dirección de la Facultad, es fundamental distinguir entre el impacto presupuestal directo y el beneficio económico institucional:
+
+1. **Naturaleza no monetaria del ahorro:** Los beneficios cuantificados (`$13,03 millones COP` en el Escenario Base) no constituyen ingresos financieros ni reducción de nómina, sino el costo de oportunidad del tiempo docente liberado. En el proceso actual, la Universidad remunera tarifas de investigador altamente calificado para ejecutar tareas administrativas repetitivas. Atlas reasigna **210 horas anuales** (más de cinco semanas laborales completas de un investigador) hacia actividades misionales de formulación de proyectos, dirección de trabajos de grado y producción científica.
+2. **Punto de equilibrio operativo mínimo:** Mantener Atlas en producción requiere un desembolso efectivo de `$310.502 COP/mes`, lo que equivale al costo de apenas **5,0 horas mensuales** de tiempo docente en toda la Facultad (`$310.502 / $62.056`). En el Escenario Base (38 unidades activas), basta con que la plataforma le ahorre **8 minutos al mes** a cada director para cubrir íntegramente su costo operativo.
+3. **Sostenibilidad y creación de valor neto:** Dado que el desarrollo del software (`$29,52 millones COP`) es transferido sin costo a la Universidad como resultado del proyecto académico, el desembolso inicial real de la Facultad se limita a `$17.615 COP`. Bajo esta óptica institucional, Atlas genera un Valor Presente Neto positivo en los tres escenarios evaluados (desde `+$6,83M COP` en el escenario más conservador hasta `+$41,76M COP` en el optimista), demostrando ser una solución fiscalmente ligera, escalable y de alto retorno académico.
+
+> **Conclusión y recomendación:** Financieramente, Atlas no es un proyecto que genere retorno monetario directo ni resulta rentable en el corto plazo si se tuviera que asumir su costo completo de desarrollo (`$29,5M COP`), dado que bajo una adopción moderada (50%) el punto de equilibrio supera los 3 años. Sin embargo, dado que la Facultad recibe el software ya construido sin desembolso de desarrollo (`$17.615 COP` iniciales) y su operación cuesta apenas `$310.502 COP/mes`, se recomienda su adopción condicionada a una estrategia activa de gestión del cambio: el éxito del proyecto no depende de la infraestructura tecnológica, sino de lograr que al menos la mitad de los directores migren sus convocatorias a la plataforma para que el tiempo administrativo liberado justifique el mantenimiento recurrente.
 ### 3.2 Impacto en el KPI principal
 
 El Hito 1 definió como indicador principal el tiempo de respuesta a una

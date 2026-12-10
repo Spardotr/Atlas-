@@ -42,7 +42,147 @@ Bogotá, Colombia
 
 ## 1. Consolidado de ingeniería recapitulativo
 
-> **Pendiente.** Sección a cargo del equipo.
+Las fuentes de este capítulo son el informe del Hito 1 (proceso To-Be, sección 3.2; backlog, sección 4.4), el [informe del Hito 2](README-hito2.md) y el historial de commits, en el que cada cambio cita su historia (`HU-17: ...`).
+
+### 1.1 Del BPMN To-Be al producto
+
+El To-Be del Hito 1 definió seis momentos digitales. El Hito 2 diseñó una pantalla para cada uno, y el MVP conectó esas mismas pantallas a la API sin rediseñarlas: el prototipo y el producto comparten los componentes de React, y solo cambia la fuente de datos detrás de `useStore()`.
+
+| Momento del To-Be (Hito 1) | Pantalla del prototipo (Hito 2) | En el producto final |
+| --- | --- | --- |
+| 1. Búsqueda en el catálogo | Explorar | Catálogo sin sesión, 20 fichas por página en orden alfabético y búsqueda que ignora mayúsculas y tildes. Las áreas temáticas van sobre el buscador, y semilleros y grupos están en pestañas separadas. |
+| 2. Consulta de la convocatoria | Ficha del semillero | Estado, fecha de cierre y cupos. La convocatoria se cierra sola a las 23:59 (hora de Bogotá) del día de cierre. |
+| 3. Aceptación del tratamiento de datos (Ley 1581) | Postulación, pasos 1 y 2 | Declaración de mayoría de edad y casilla de autorización sin marcar. Ambas se registran con fecha y versión del aviso antes de mostrar el formulario. |
+| 4. Postulación directa | Postulación, paso 3, y comprobante | Número con formato `ATL-2026-0001`. La base de datos rechaza una segunda postulación activa a la misma convocatoria. |
+| 5. Notificación automática | Correos simulados en el *Modo evaluación* | Correo real enviado con Resend desde la bandeja de salida (`outbox_email`), sin datos personales del estudiante. |
+| 6. Respuesta del docente | Panel del director | Aceptar o rechazar, con registro en `audit_event`. El estudiante recibe el resultado por correo y lo ve en Atlas. |
+
+La matriz de *golden threads* del Hito 1 (GT-05 y GT-06) advirtió que el To-Be no modelaba tres procesos: el del docente, la compuerta de edad y la gestión de los propios datos. El prototipo los diseñó como pantallas (*Verificar mi ficha*, *Editar ficha*, *Convocatoria* y *Mis datos*), y el producto los implementa con HU-29, HU-30, HU-32, HU-15 y HU-33 a HU-36.
+
+### 1.2 Cambios frente al diseño inicial
+
+#### Correcciones por la retroalimentación del docente
+
+| Hito | Observación | Corrección | Evidencia |
+| --- | --- | --- | --- |
+| 1 | Los requerimientos no funcionales se apoyaban casi solo en la Ley 1581. | La matriz técnica (RNF-T01 a RNF-T09, basada en ISO/IEC 25010) se trató como requisito del producto. | Sección 1.4 |
+| 2 | Depender menos de la IA. | **Pendiente: la redacta el equipo.** | — |
+
+#### Cambios por las pruebas con estudiantes (Hito 2)
+
+La prueba RITE del Hito 2, con 10 estudiantes y 1 docente, dejó 8 hallazgos, de los cuales se aplicaron 7 ([Módulo III](docs/modulo-3-calidad.md#32-problema-detectado-vs-cambio-aplicado-en-el-prototipo)). Los tres que más cambiaron el producto:
+
+| Hallazgo | Cambio | Historia |
+| --- | --- | --- |
+| La búsqueda por palabra clave no era clara como entrada principal (P02). | Las áreas temáticas van primero; la búsqueda queda debajo, con sugerencias mientras se escribe. | HU-02 |
+| Una búsqueda sin coincidencias dejaba la pantalla vacía (P08). | Se sugieren hasta 4 semilleros relacionados y las áreas temáticas, y los filtros activos se muestran con un botón para quitar cada uno (P03). | HU-02 |
+| El docente leyó «Reclamar ficha» como crear una ficha nueva (P05). | El botón dice «Verificar mi ficha» y la pantalla explica que la ficha se precargó desde Hermes. | HU-29 |
+
+#### Cambios por las pruebas con directores y la Vicedecanatura (diciembre de 2026)
+
+Sobre la versión conectada se probaron cuatro tareas con 3 directores de semillero y se entrevistó a la Vicedecanatura de Investigación y Extensión.
+
+| Tarea | P1 | P2 | P3 | Mediana | Piloto del Hito 2 (n = 1) |
+| --- | --- | --- | --- | --- | --- |
+| TD1 Verificar la ficha | 29 s | 34 s | 19 s | 29 s | 120 s, con ayuda |
+| TD2 Editar la ficha | 59 s, con aclaración | 28 s | 17 s, no editó | 28 s | 40 s, con ayuda |
+| TD3 Abrir la convocatoria | 58 s, dato errado | 46 s, instrucción repetida | 26 s | 46 s | 50 s, sin ayuda |
+| TD4 Decidir una postulación | 28 s | 33 s | 26 s | 28 s | 30 s, sin ayuda |
+
+Los tiempos van desde la instrucción hasta la confirmación del participante e incluyen al moderador hablando. La línea base del piloto es un solo director, así que la comparación indica una dirección y no tiene valor estadístico.
+
+| Hallazgo | Cambio | Evidencia |
+| --- | --- | --- |
+| Los tres directores pensaron la convocatoria como una duración («dos semanas») y la convirtieron a fecha de memoria: uno puso 12 semanas y otro se desvió dos días. Fue la única tarea que no mejoró frente al piloto. | El director elige la duración (1 semana, 2 semanas, 1 mes u otra fecha) y el formulario dice cuándo cierra («se cierra en 14 días»). Una duración de más de 8 semanas pide confirmación. | HU-32, commit `5fa1fdc` |
+| Tras aceptar, un director preguntó «¿a todos o solo?». | El diálogo de decisión explica que solo afecta a esa postulación, cuántas siguen pendientes, que aceptar no cierra la convocatoria y cuántos cupos quedan. | HU-19, commit `5fa1fdc` |
+| El verde no comunicaba una categoría clara. | El verde solo significa «Convocatoria abierta»; el sello «Verificada» pasa a texto oscuro con su ícono. | Commit `5fa1fdc` |
+| «Actualizar» no se entendió como «editar» (P1 y P3). | Se atribuyó al guion, que no decía qué cambiar, y no a la interfaz. La tarea se reescribe como una acción verificable («agrega "manejo de Python" a los requisitos»). | Guion de prueba |
+| Un director dijo «verificar el catálogo» refiriéndose a su ficha. | Se registra como hallazgo menor, sin cambio. | — |
+| La Vicedecanatura pidió que toda ficha tenga líneas de investigación. | La carga CSV las exige y el director no puede dejar su ficha sin líneas. | TH-01 y HU-30, commit `732040d` |
+| La Vicedecanatura pidió mostrar la clasificación Minciencias de los grupos. | Los grupos muestran su categoría (A1, A, B, C, Reconocido o «No aplica»), cargada por CSV. El director no la edita. | TH-01, migración 010, commit `3cacb61` |
+| La Vicedecanatura pidió un espacio para el trabajo de cada semillero. | El director publica en su ficha las ponencias y los trabajos de sus estudiantes, como enlaces. Los autores solo se publican si el director confirma que ellos lo autorizaron. | HU-30, migración 011, commit `58d5317` |
+
+Los cambios de la convocatoria y del diálogo de decisión no se han vuelto a probar con directores.
+
+#### Decisiones técnicas y de alcance
+
+| Diseño inicial | Producto final | Motivo |
+| --- | --- | --- |
+| Next.js con Nginx (Módulo IV, primera versión) | React con Vite, servido por Caddy | Reutilizar el prototipo sin reescribirlo y no operar un servidor Node. |
+| Alojamiento en el Proyecto TIC de la Facultad (Hito 1, sección 1.2.2) | Railway, con contenedores Docker | Decisión del equipo del 1 de diciembre de 2026. Los mismos contenedores pueden trasladarse a servidores de la Universidad (sección 2.6). |
+| Correo por SMTP | Resend por HTTPS | Railway bloquea el SMTP saliente en sus planes de menor costo. |
+| Una sola postulación por estudiante y convocatoria | Puede volver a postularse tras un retiro o un rechazo | Regla del Módulo IV, adoptada el 1 de diciembre de 2026. |
+| HU-15 «sujeta a decisión» | HU-15 dentro del MVP | Decisión del equipo del 1 de diciembre de 2026 (riesgo legal R1 del Hito 1). |
+| Solo semilleros, en 10 áreas | Semilleros y grupos de investigación, en 15 áreas | Los datos reales de la Facultad incluyen 60 grupos y 15 semilleros. Los grupos no abren convocatorias. |
+| 22 historias Must, TH-01 y TH-02 | Además, 8 historias Should: HU-03, HU-10, HU-13, HU-14, HU-22, HU-23, HU-27 y TH-04 | Decisión del equipo del 3 de diciembre de 2026. Quedan fuera HU-11 (depende de SP-01), HU-31 (pide 6 meses sin cambios, que no se alcanzan a observar en un semestre) y TH-03 (falta aprobar el periodo de conservación). |
+| Correos a cualquier destinatario | En Pruebas, solo a quienes entraron con su cuenta de Google | Los datos de demostración tienen direcciones @unal.edu.co ficticias que podrían pertenecer a personas reales. |
+| 28 rutas en el mapa de API del Módulo IV | API documentada en [openapi.yaml](backend/app/api_docs/openapi.yaml) | No se construyeron el logo, el retiro de una postulación por el estudiante, la marca de leída, las sugerencias por servidor ni el comprobante por número. Se agregaron áreas, revisión de postulaciones, avisos de convocatoria y ponencias. |
+
+#### Estado de los hallazgos abiertos del Hito 1
+
+| Hallazgo del Hito 1 | Estado en el producto |
+| --- | --- |
+| GT-07: las fórmulas del cuadro de mando tenían numerador y denominador invertidos. | Corregido. El tablero calcula la variación como (actual − anterior) ÷ anterior × 100 y el indicador de 48 horas como postulaciones en plazo ÷ postulaciones medidas. Sin semestre anterior, la variación se muestra como 0 %. |
+| GT-04: el SLA es de 48 horas, pero el aviso de postulación pendiente dice «X días». | Parcial. HU-27 mide el cumplimiento de las 48 horas, pero el recordatorio de HU-22 sale a los 5 días (`APPLICATION_REMINDER_DAYS`). La Vicedecanatura debe fijar ese plazo. |
+| GT-03: la meta de reducir 3 pasos se contradecía con el To-Be y no tenía indicador. | Sin indicador. El tablero mide crecimiento, tiempo de respuesta, fichas verificadas y autorizaciones, pero no la cantidad de pasos. |
+| GT-08: el OST incluía «Reemplazo total del sistema», contrario al alcance. | Resuelto en el producto: Atlas no reemplaza ni modifica Hermes, y el registro en Hermes lo hace el director. |
+
+### 1.3 Trazabilidad final
+
+Cada fila va del requerimiento del backlog del Hito 1 a la pantalla, la ruta de la API y las tablas que usa. La última columna indica el archivo de `backend/tests/` donde están sus pruebas, nombradas con el ID de la historia. Todas las rutas van bajo `/api/v1`.
+
+| Requerimiento | To-Be o RNF | Pantalla (ruta) | Endpoint | Tablas | Pruebas |
+| --- | --- | --- | --- | --- | --- |
+| HU-01 Explorar sin sesión | Explorar los resultados; RNF-T01 | Explorar (`/`) | `GET /seedbeds` | `seedbed`, `open_call` | `test_catalog` |
+| HU-02 Buscar por palabra clave | Hallar coincidencias; RNF-T01 | Explorar (`/`) | `GET /seedbeds?q=` | `seedbed`, `research_line` | `test_catalog` |
+| HU-03 Búsqueda sin resultados (Should) | ¿Hay coincidencias? = No | Explorar (`/`) | `GET /areas`, `GET /seedbeds?area=` | `seedbed` | `test_catalog` |
+| HU-04 Ficha completa | Leer y analizar la información; RNF-L10 | Ficha (`/semilleros/:id`) | `GET /seedbeds/{id}` | `seedbed`, `research_line`, `open_call` | `test_catalog` |
+| HU-08 Ingresar con @unal.edu.co | Autenticar con cuenta institucional; RNF-S01 | Ingresar (`/ingresar`) | `GET /auth/login`, `GET /auth/callback`, `POST /auth/logout` | `app_user` | `test_identity` |
+| HU-09 Reconocer al director | Proceso del docente; RNF-S02 | Panel del director (`/director`) | `GET /me` | `app_user`, `seedbed` | `test_identity` |
+| HU-10 Ingreso fallido (Should) | Enviar mensaje de error | Ingresar y Ayuda (`/ayuda`) | `GET /auth/callback` | — | `test_identity` |
+| HU-12 Convocatoria abierta | Evaluar si hay convocatorias abiertas | Ficha (`/semilleros/:id`) | `GET /seedbeds/{id}` | `open_call` | `test_calls` |
+| HU-13 Pedir aviso de apertura (Should) | Solicitar permiso para notificar; RNF-L04 | Ficha (`/semilleros/:id`) | `PUT` y `DELETE /me/call-alerts/{seedbed_id}`, `GET /me/call-alerts` | `call_alert`, `consent` | `test_call_alerts` |
+| HU-14 Correo al abrir (Should) | Notificación de apertura | Correo | `POST /seedbeds/{id}/calls` (encola el aviso) | `call_alert`, `outbox_email` | `test_call_alerts` |
+| HU-15 Mayoría de edad | Compuerta de edad; RNF-L06 | Postular, paso 1 (`/postular/:id`) | `POST /me/adult-declaration` | `app_user` | `test_identity` |
+| HU-16 Autorización de datos | ¿Autoriza el tratamiento?; RNF-L01 | Postular, paso 2 (`/postular/:id`) | `POST /me/consents` | `consent` | `test_privacy` |
+| TH-02 Registro de autorizaciones | Registrar autorización; RNF-L02 | Mis datos (`/mi-cuenta`) | `POST /me/consents`, `POST /me/consents/{id}/revocation`, `GET /me/data` | `consent`, `audit_event` | `test_privacy` |
+| HU-17 Enviar la postulación | Diligenciar campos; RNF-L05 | Postular, paso 3, y Confirmación (`/postulacion/:numero`) | `POST /calls/{id}/applications` | `application`, `consent`, `outbox_email` | `test_applications` |
+| HU-18 Notificar al director | Notificación al docente director; RNF-S02 | Correo | Worker de notificaciones | `outbox_email` | `test_applications`, `test_worker` |
+| HU-19 Aceptar o rechazar | Revisar postulación; RNF-E02 | Postulaciones (`/director/postulaciones`) y su detalle | `GET /seedbeds/{id}/applications`, `GET /applications/{id}`, `POST /applications/{id}/decision` | `application`, `audit_event`, `outbox_email` | `test_applications` |
+| HU-21 Recibir el resultado | Notificación enviada; RNF-E03 | Mis datos (`/mi-cuenta`) y correo | `GET /me/applications` | `application`, `outbox_email` | `test_applications` |
+| HU-22 Aviso de pendiente (Should) | Avisar estado pendiente | Correo | Worker (cada hora) | `application`, `outbox_email` | `test_reminders` |
+| HU-23 Estado de mis postulaciones (Should) | Leer el estado de la postulación | Mis datos (`/mi-cuenta`) | `GET /me/applications`, `POST /applications/{id}/review` | `application` | `test_applications` |
+| TH-04 Registro de accesos (Should) | Revisar postulación; RNF-S04 | Detalle de la postulación | `GET /applications/{id}` | `audit_event` | `test_applications` |
+| HU-24 Crecimiento de postulaciones | BSC: crecimiento de solicitudes | Tablero (`/vicedecanatura/tablero`) | `GET /metrics` | Vista `analytics.application_fact` | `test_metrics` |
+| HU-25 Fichas verificadas | BSC: autenticación docente; KRI 3 | Tablero (`/vicedecanatura/tablero`) | `GET /metrics` | Vista `analytics.seedbed_record` | `test_metrics` |
+| HU-26 Postulaciones con autorización | BSC: privacidad | Tablero (`/vicedecanatura/tablero`) | `GET /metrics` | Vista `analytics.application_fact` | `test_metrics` |
+| HU-27 Respuesta en 48 horas (Should) | BSC: SLA; KRI 1 | Tablero (`/vicedecanatura/tablero`) | `GET /metrics` | Vista `analytics.application_response_time` | `test_metrics` |
+| HU-29 Verificar la ficha | Proceso del docente; RNF-L10 | Verificar mi ficha (`/director/ficha`) | `POST /seedbeds/{id}/verification` | `seedbed`, `audit_event` | `test_catalog` |
+| HU-30 Editar la ficha | Proceso del docente; RL-09 | Editar ficha (`/director/ficha`) | `PATCH /seedbeds/{id}` | `seedbed`, `research_line`, `change_log` | `test_catalog` |
+| HU-32 Abrir y cerrar convocatorias | Proceso del docente | Convocatoria (`/director/convocatoria`) | `POST /seedbeds/{id}/calls`, `PATCH /calls/{id}` | `open_call` | `test_calls` |
+| HU-33 Consultar mis datos | Gestión de los propios datos; RNF-L07 | Mis datos (`/mi-cuenta`) | `GET /me/data` | `app_user`, `application`, `consent` | `test_privacy` |
+| HU-34 Corregir mis datos | Gestión de los propios datos; RNF-L07 | Mis datos (`/mi-cuenta`) | `PATCH /me/data` | `app_user` | `test_privacy` |
+| HU-35 Eliminar el perfil | Gestión de los propios datos; RNF-L07 | Mis datos (`/mi-cuenta`) | `DELETE /me` | `app_user`, `application`, `consent`, `audit_event` | `test_privacy` |
+| HU-36 Revocar una autorización | Gestión de los propios datos; RNF-L04 | Mis datos (`/mi-cuenta`) | `POST /me/consents/{id}/revocation` | `consent`, `application`, `call_alert` | `test_privacy`, `test_call_alerts` |
+| TH-01 Carga inicial de fichas | Modelo de propiedad del dato (Hito 1, sección 1.2.3.4) | Swagger (`/api/v1/docs`), cuenta de Vicedecanatura | `POST /admin/seedbeds/import` | `seedbed`, `research_line` | `test_imports` |
+| Categoría Minciencias (extensión) | Pedido de la Vicedecanatura | Explorar y Ficha | `GET /seedbeds`, `GET /seedbeds/{id}` | `seedbed.minciencias_category` | `test_catalog`, `test_imports` |
+| Ponencias y trabajos (extensión) | Pedido de la Vicedecanatura | Ficha y Editar ficha | `POST /seedbeds/{id}/products`, `PATCH` y `DELETE /products/{id}` | `product` | `test_products` |
+
+SP-01 (validar con la DNED la autenticación) no tiene código: es una gestión del equipo. El ingreso con Google funciona en Pruebas, y la confirmación escrita de la DNED sigue pendiente.
+
+### 1.4 Estado de los requerimientos no funcionales técnicos
+
+| RNF del Hito 1 | Meta | Estado | Evidencia o pendiente |
+| --- | --- | --- | --- |
+| RNF-T01 Tiempo de respuesta | ≤ 600 ms en el P95 para catálogo y búsqueda | Cumple en local | `test_hu01_hu02_answer_within_600_ms_at_p95`, contra PostgreSQL real |
+| RNF-T02 Concurrencia | 100 usuarios simultáneos con respuesta ≤ 1,2 s | Sin medir | Falta una prueba de carga en Pruebas |
+| RNF-T03 Consumo de recursos | CPU y memoria ≤ 70 % | Sin medir | Railway muestra las métricas, pero nadie las ha revisado contra la meta |
+| RNF-T04 Disponibilidad | 99,5 % | Sin medir | Existe `GET /health`, pero no hay un monitor externo que registre la disponibilidad |
+| RNF-T05 Respaldos | Diarios, con RPO de 24 h y RTO menor a 2 h | Sin documentar | Falta definir y probar la restauración de la base |
+| RNF-T06 Cobertura de pruebas | ≥ 75 % | Sin medir | 334 pruebas de backend con el ID de su historia, pero la cobertura no se calcula |
+| RNF-T07 Análisis estático | 0 vulnerabilidades altas o críticas en CI | No cumple | GitHub Actions ejecuta las pruebas, pero no un análisis estático |
+| RNF-T08 Modularidad | Agregar historias sin refactorizar más del 10 % | Cumple | Las 8 historias Should y las dos extensiones entraron sin reorganizar módulos; `test_architecture.py` verifica las fronteras |
+| RNF-T09 Documentación de la API | 100 % de las rutas en OpenAPI | Cumple | `test_api_docs.py` falla si una ruta no está documentada |
 
 ---
 
@@ -106,9 +246,95 @@ Los incidentes más frecuentes son dos. Un error 502 en `/api` indica que el bac
 
 **Continuidad.** Cada cambio se trabaja en una rama con su pull request, con commits que referencian la historia (`HU-17: ...`) y rutas nuevas documentadas en `openapi.yaml`. El modo simulado del prototipo no se modifica. Ante una mayor carga, el primer ajuste es aumentar `WEB_CONCURRENCY` y `GUNICORN_THREADS`; la API no guarda estado, por lo que admite réplicas sin cambios de código.
 
-Quedan pendientes la verificación en Pruebas de los correos de HU-18 y HU-21, la salida de la aplicación de Google del modo de prueba y la creación de UAT. El equipo debe definir el correo de la Vicedecanatura, el contacto de `/ayuda` y el plazo de HU-22. Antes de UAT se recomienda un rol de base de datos que no pueda desactivar el trigger de `audit_event`. HU-31, TH-03 y las historias Could quedaron fuera del alcance por decisión del equipo.
+HU-31, TH-03 y las historias Could quedaron fuera del alcance por decisión del equipo. Los pendientes de operación están en la sección 2.5.
 
 **Referencias.** Las reglas de implementación (alcance, criterios de aceptación y esquema) están en [CLAUDE.md](CLAUDE.md), y el contrato de la API, en [openapi.yaml](backend/app/api_docs/openapi.yaml).
+
+### 2.3 Plan de actualización
+
+**Cambio en la ley o en la política de datos.** La Ley 1581 de 2012, el Decreto 1074 de 2015 y la Resolución 207 de 2021 se aplican en el aviso de privacidad, en la autorización y en *Mis datos*. Si cambian:
+
+1. Protección de Datos Personales de la Universidad define el alcance del cambio y valida el nuevo aviso (RL-13).
+2. Se actualizan el texto y la versión del aviso: `NOTICE_VERSION` en `backend/app/modules/privacy/service.py` y `VERSION_AVISO` en `frontend/src/types.ts`. Las autorizaciones nuevas quedan con la nueva versión y las anteriores conservan la suya, porque `consent` no se edita ni se borra.
+3. Si la norma obliga a volver a autorizar, la autorización vigente debe exigir también la versión actual del aviso. Hoy no la exige (sección 2.5).
+4. Si cambian los datos que se pueden pedir, el esquema se modifica con una migración nueva y el formulario de postulación se ajusta en el mismo pull request.
+5. El cambio se prueba en Pruebas y en UAT antes de llegar a los usuarios.
+
+Si la Resolución 670 de 2020 cambia el trámite de vinculación, el cambio entra al backlog como una historia nueva. La integración con Hermes está en el roadmap (sección 3.4).
+
+**Ajuste funcional.**
+
+1. La Vicedecanatura, como Product Owner, prioriza la historia y sus criterios de aceptación en el backlog.
+2. El cambio se trabaja en una rama, con commits que citan la historia.
+3. Cada criterio tiene una prueba con el ID de la historia, y los permisos se prueban con un estudiante y con un director de otro semillero.
+4. Un cambio de esquema va en una migración nueva. Una ruta nueva o modificada se documenta en `openapi.yaml`; `test_api_docs.py` falla si falta.
+5. El pull request ejecuta las pruebas en GitHub Actions y, al fusionarse en `main`, se despliega en Pruebas.
+6. Si cambia una pantalla, se prueba con usuarios antes de UAT, como se hizo con la convocatoria (sección 1.2).
+
+**Dependencias.** Las versiones están fijas en `backend/requirements.txt` y `frontend/package-lock.json`, y Swagger UI se carga con una versión fija verificada con SRI. Se actualizan con un pull request, para que las pruebas las validen antes del despliegue.
+
+### 2.4 Seguridad y protección de datos
+
+Los controles se relacionan con el Anexo A de ISO/IEC 27001:2022 y con las restricciones legales del Hito 1 (RL-01 a RL-13).
+
+| Control | Referencia | Implementación | Estado |
+| --- | --- | --- | --- |
+| Acceso solo con cuenta institucional | A.8.5; RL-01; RNF-S01 | Google OpenID Connect. El servidor verifica la firma del token, `email_verified` y que `hd` sea `unal.edu.co`. Atlas no guarda contraseñas. | Cumple |
+| Control de acceso por rol y propiedad | A.5.15, A.8.3; RL-08; RNF-S02 | Cada ruta verifica el rol y la propiedad en la capa de servicio. Las pruebas usan un estudiante y un director de otro semillero. | Cumple |
+| Sesión | A.8.5 | Cookie `HttpOnly`, `Secure` y `SameSite=Lax`, firmada con `SECRET_KEY`. | Cumple |
+| Cifrado en tránsito | A.8.24; RNF-S03 | HTTPS en atlasunal.co. El servidor acepta TLS 1.2 y rechaza TLS 1.1. | Cumple |
+| Cifrado en reposo | A.8.24; RNF-S03 | Depende del proveedor y no está confirmado por escrito. | Pendiente |
+| Autorización previa y registrada | RL-02, RL-03; RNF-L01, RNF-L02 | Una postulación solo se crea con una autorización vigente, en la misma transacción. Cada autorización guarda usuario, fecha, versión del aviso y finalidad; revocarla no la borra. | Cumple |
+| Minimización y datos sensibles | A.5.34; RL-06, RL-09; RNF-L05 | El formulario no tiene campos sensibles y el mensaje libre tiene 500 caracteres con advertencia. Teléfonos y autores solo se publican con la confirmación del director. | Cumple |
+| Derechos del titular | RL-07; RNF-L07 | Consultar, corregir, eliminar y revocar desde *Mis datos*. | Cumple |
+| Registro de eventos | A.8.15; RNF-S04 | `audit_event` y `change_log` solo admiten inserciones (triggers). Los logs no contienen nombres ni correos. | Cumple, salvo el rol de base de datos (sección 2.5) |
+| Secretos | A.5.17, A.8.9 | Solo en variables de Railway o en el `.env` local. `RESEND_API_KEY` es una variable sellada del worker. | Cumple |
+| Gestión de cambios | A.8.32 | Pull request, pruebas en CI y migraciones con checksum. | Cumple |
+| Copias de seguridad | A.8.13; RNF-T05 | No hay política de respaldos ni prueba de restauración. | Pendiente |
+| Proveedores | A.5.19, A.5.23; RL-11; RNF-L09 | Railway, Google y Resend. Falta el respaldo institucional de la transmisión de datos a Google (SP-01) y el registro de terceros. | Pendiente |
+| Incidentes | A.5.24, A.5.26; RL-12; RNF-S05 | Falta el procedimiento acordado con el Proyecto TIC, con aviso al Oficial de Protección de Datos. | Pendiente |
+| Conservación | RL-10; RNF-L08 | Un perfil eliminado se anonimiza de inmediato. Falta aprobar el periodo de conservación de las cuentas inactivas (TH-03). | Pendiente |
+| Validación del aviso | RL-13 | Protección de Datos debe validar el aviso antes de cargar datos reales en UAT. | Pendiente |
+
+### 2.5 Deuda técnica
+
+| Deuda | Riesgo | Acción |
+| --- | --- | --- |
+| Respaldos sin política ni prueba de restauración (RNF-T05) | Pérdida de postulaciones y autorizaciones | Programar respaldos diarios y probar una restauración antes de UAT |
+| La autorización vigente no exige la versión actual del aviso | Si la norma obliga a volver a autorizar, las postulaciones seguirían amparadas por el aviso anterior | Exigir la versión actual al crear la postulación, con su prueba |
+| RNF-T02, RNF-T03, RNF-T04 y RNF-T06 sin medir | No se sabe si el sistema cumple las metas del Hito 1 | Prueba de carga con 100 usuarios, monitor externo de `/api/v1/health` y cobertura en CI |
+| Sin análisis estático en CI (RNF-T07) | Vulnerabilidades sin detectar en el código o en las dependencias | Agregar un análisis de código y de dependencias al workflow |
+| El rol de base de datos de la aplicación puede desactivar el trigger de `audit_event` | El registro de auditoría podría alterarse | Usar un rol sin ese permiso antes de UAT |
+| Sin cabeceras HSTS ni Content-Security-Policy | Menor protección del navegador ante inyección de scripts o degradación a HTTP | Agregarlas en el `Caddyfile` |
+| Dos fuentes de datos en el frontend (simulada y API) | Cada cambio de pantalla debe funcionar en ambos modos | Retirar el modo simulado cuando el prototipo de Vercel deje de ser necesario |
+| Una instancia por servicio | Una caída del backend deja el sistema sin servicio | Réplicas del backend (sección 2.6) |
+| Indicadores calculados en cada consulta | Consultas lentas si el volumen crece | Vistas materializadas o bodega de datos (sección 2.6) |
+| Formato provisional del CSV de carga | La carga real puede exigir ajustes | Ajustarlo con el archivo de la Vicedecanatura |
+| Cambios de la convocatoria y de la decisión sin volver a probar | No se sabe si resuelven los hallazgos de los directores | Repetir TD3 y TD4 con directores |
+| Pendientes de operación | — | Verificar en Pruebas los correos de HU-18 y HU-21, sacar la aplicación de Google del modo de prueba, crear UAT y definir el correo de la Vicedecanatura, el contacto de `/ayuda` y el plazo de HU-22 (hoy 5 días, frente al SLA de 48 horas) |
+
+Los pendientes normativos (cifrado en reposo, proveedores, incidentes, conservación y validación del aviso) están en la sección 2.4.
+
+### 2.6 Escalabilidad
+
+El business case estima entre 75 y 250 postulaciones al año sobre 75 fichas, un volumen que una sola instancia atiende. Si crece, el sistema escala por etapas, sin reescribirlo.
+
+**En la nube (Railway).**
+
+1. Aumentar `WEB_CONCURRENCY`, `GUNICORN_THREADS` y el tamaño de la máquina.
+2. Replicar el backend. La API no guarda estado: la sesión viaja en una cookie firmada.
+3. Ejecutar varios workers. Cada uno toma los correos con `FOR UPDATE SKIP LOCKED`, así que ninguno se envía dos veces.
+4. Pasar los indicadores a vistas materializadas o a una bodega con el modelo estrella del [Módulo IV](docs/modulo-4-persistencia.md#411-capa-analítica).
+5. Para otras facultades o sedes, agregar la facultad a la ficha con una migración y cargar un CSV por facultad.
+
+**En servidores de la Universidad.** El Hito 1 asignó la custodia técnica al Proyecto TIC de la Facultad. Para trasladar el sistema:
+
+- Se usan las mismas imágenes Docker de `frontend` y `backend`. El worker es la imagen del backend con otro comando de inicio.
+- Se necesita PostgreSQL 16 con la extensión `unaccent`, y TLS en el dominio, con el mismo Caddy o con el proxy de la Universidad.
+- Los datos se trasladan con `pg_dump` y `pg_restore`.
+- El correo puede seguir con Resend, o pasar a un servidor SMTP institucional con `EMAIL_BACKEND=smtp`.
+- Hay que registrar en Google la nueva URL de retorno antes de cambiar `PUBLIC_BASE_URL`.
+- El script de despliegue de GitHub Actions (`.github/scripts/railway-deploy.sh`) es propio de Railway y debe reemplazarse.
 
 ---
 
@@ -126,14 +352,14 @@ Construir **Atlas** no responde únicamente a una mejora estética de interfaz, 
 
 ---
 
-#### 3.1.2 Evolución del Sistema: Cambios entre el Hito 1 (Prototipo) y la Versión Final
+#### 3.1.2 Evolución del Sistema: Cambios entre el Hito 2 (Prototipo) y la Versión Final
 
-Entre el prototipo validado en el Hito 1 y la versión desplegada, el sistema evolucionó de una maqueta conceptual a una plataforma completa, incorporando ajustes arquitectónicos y funcionales derivados de la validación con usuarios:
+Entre el prototipo validado en el Hito 2 y la versión desplegada, el sistema evolucionó de una maqueta conceptual a una plataforma completa, incorporando ajustes arquitectónicos y funcionales derivados de la validación con usuarios:
 
-* **Despliegue en entorno productivo y dominio institucional:** Se migró de entornos locales de prueba hacia una infraestructura en la nube sobre **Railway Pro** con servidor web **Caddy**, base de datos **PostgreSQL** persistente y el dominio propio, garantizando disponibilidad continua y cifrado HTTPS.
+* **Despliegue en entorno productivo y dominio institucional:** Se migró de entornos locales de prueba hacia una infraestructura en la nube sobre **Railway Pro** con servidor web **Caddy**, base de datos **PostgreSQL** persistente y el dominio propio, con cifrado HTTPS.
 * **Autenticación institucional segura:** Se integró **Google OAuth** restringido al dominio institucional, eliminando registros externos no autorizados y asegurando la identidad tanto de estudiantes postulantes como de docentes directores.
-* **Motor de notificaciones transaccionales:** Se incorporó **Resend** para automatizar el envío de alertas por correo electrónico ante cambios de estado en las postulaciones (recepción, preselección, aceptación o rechazo), resolviendo el vacío de retroalimentación identificado en el proceso *As-Is*.
-* **Ciclo completo de gestión de convocatorias y postulaciones:** Se consolidó el flujo *To-Be* de extremo a extremo, permitiendo a los directores configurar cupos, fechas de cierre automático y requisitos específicos, y gestionar cada candidatura desde un panel unificado con un solo clic.
+* **Motor de notificaciones transaccionales:** Se incorporó **Resend** para automatizar el envío de alertas por correo electrónico ante cada nueva postulación (al director), su resultado (al estudiante), una postulación pendiente y la apertura de una convocatoria, resolviendo el vacío de retroalimentación identificado en el proceso *As-Is*.
+* **Ciclo completo de gestión de convocatorias y postulaciones:** Se consolidó el flujo *To-Be* de extremo a extremo, permitiendo a los directores configurar cupos, fechas de cierre automático y requisitos específicos, y gestionar cada candidatura desde un panel unificado.
 
 ---
 
@@ -261,13 +487,12 @@ Entre el prototipo del Hito 2 y el MVP final, tres decisiones de producto
 cambiaron por efecto de lo que hicieron los usuarios y no de lo que el equipo
 había planeado.
 
-La primera fue retirar el recomendador. La versión inicial incluía un
-cuestionario que sugería semilleros al estudiante antes de dejarlo explorar.
-Las sesiones mostraron que los participantes iban directo al buscador o a las
-áreas temáticas, y que el cuestionario se percibía como un paso previo
-obligatorio. El flujo de postulación quedó entonces sin cuestionario ni
-recomendación, y lo que era un error de «cuestionario incompleto» pasó a ser
-un formulario de postulación incompleto.
+La primera fue no construir el recomendador por intereses (F1.3, HU-05 a
+HU-07). El Hito 1 lo dejó como Could, fuera del MVP, para construirlo solo si
+el piloto mostraba que los estudiantes no encontraban semilleros afines. En la
+prueba, los diez estudiantes completaron las cuatro tareas sin ayuda, así que
+el recomendador sigue fuera y el catálogo mantiene el orden neutral que pide
+RNF-E01.
 
 La segunda fue rehacer el buscador. Cinco de los diez estudiantes tuvieron
 hallazgos en la tarea de búsqueda, y las frases recogidas en la ficha RITE
@@ -284,8 +509,13 @@ La tercera fue de lenguaje. El botón con el que un director tomaba posesión de
 su ficha decía «Reclamar ficha», y el único docente del piloto lo interpretó
 como crear una ficha nueva. Hoy dice «Verificar mi ficha» y la pantalla explica
 que la ficha fue precargada desde Hermes. Es el cambio más barato de los tres
-y el que más tiempo ahorra, porque la tarea de verificar la ficha fue la única
-del piloto que requirió ayuda en 120 segundos.
+y el que más tiempo ahorró: en el piloto, verificar la ficha tomó 120 segundos
+con ayuda, y en la prueba con directores de diciembre la mediana fue de 29
+segundos.
+
+En esa prueba con directores, la forma de abrir una convocatoria pasó de una
+fecha a una duración, y la Vicedecanatura pidió líneas de investigación,
+categoría Minciencias y un espacio para ponencias (sección 1.2).
 
 ¿Por qué vale la pena construirlo? El trámite ya existe y ya se ejecuta: los
 estudiantes se vinculan a semilleros todos los semestres, por correo o por

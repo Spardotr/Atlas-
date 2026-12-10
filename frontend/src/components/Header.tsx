@@ -59,8 +59,8 @@ function Marca({ compacto = false }: { compacto?: boolean }) {
 export default function Header() {
   const { role, sesion, logout } = useStore()
   // Si la foto de Google no carga (sin conexión, enlace vencido), se vuelve a las iniciales.
-  const [fotoFallo, setFotoFallo] = useState(false)
-  useEffect(() => setFotoFallo(false), [sesion?.foto])
+  // Se guarda qué foto falló, no un sí/no: una foto nueva se intenta de nuevo sin un efecto que reinicie el estado.
+  const [fotoFallida, setFotoFallida] = useState<string | null>(null)
   const navigate = useNavigate()
   const loc = useLocation()
   const [menuUsuario, setMenuUsuario] = useState(false)
@@ -213,12 +213,12 @@ export default function Header() {
                 }}
                 className="flex items-center gap-2 rounded px-2 py-1 hover:bg-white/10"
               >
-                {sesion.foto && !fotoFallo ? (
+                {sesion.foto && sesion.foto !== fotoFallida ? (
                   <img
                     src={sesion.foto}
                     alt=""
                     referrerPolicy="no-referrer"
-                    onError={() => setFotoFallo(true)}
+                    onError={() => setFotoFallida(sesion.foto ?? null)}
                     className="h-8 w-8 rounded-full object-cover"
                   />
                 ) : (

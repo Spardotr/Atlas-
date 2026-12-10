@@ -2,14 +2,20 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../store'
 import { useCambiosSinGuardar } from '../components/CambiosSinGuardar'
-import { cuposDisponibles, fmtFecha, hoyISO } from '../lib/utils'
+import { addDias, cuposDisponibles, diasHasta, enCuanto, fmtFecha, hoyISO, sumarMes } from '../lib/utils'
 import { Alerta, Campo, Dialog, HU, PageTitle } from '../components/UI'
 import { BadgeConvocatoria } from '../components/Semillero'
 import NoPermiso from '../components/NoPermiso'
 import type { Semillero } from '../types'
 
+// Un plazo más largo que este pide confirmación (pruebas de usabilidad: un director escribió 12 semanas por 2).
+const PLAZO_LARGO_DIAS = 56
+
 function Formulario({ s }: { s: Semillero }) {
-  const { actualizarConvocatoria } = useStore()
+  const { actualizarConvocatoria, modo } = useStore()
+  // Versión conectada: el director elige la duración y el sistema calcula la fecha. El prototipo no cambia.
+  const conectada = modo === 'api'
+  const [plazoLargo, setPlazoLargo] = useState(false)
   const [abierta, setAbierta] = useState(s.convocatoria.abierta)
   const [cierre, setCierre] = useState(s.convocatoria.cierre)
   const [cupos, setCupos] = useState(String(s.convocatoria.cupos))
@@ -23,6 +29,21 @@ function Formulario({ s }: { s: Semillero }) {
   const [guardado, setGuardado] = useState(instantanea)
   const { aviso } = useCambiosSinGuardar(instantanea !== guardado)
 
+  const hoy = new Date()
+  const duraciones = [
+    { etiqueta: '1 semana', fecha: addDias(hoy, 7) },
+    { etiqueta: '2 semanas', fecha: addDias(hoy, 14) },
+    { etiqueta: '1 mes', fecha: sumarMes(hoy) },
+  ]
+  const [otraFecha, setOtraFecha] = useState(false)
+  const elegida = otraFecha ? null : duraciones.find((d) => d.fecha === cierre)?.etiqueta ?? null
+  const dias = cierre ? diasHasta(cierre, hoy) : null
+
+  const registrar = () => {
+    actualizarConvocatoria(s.id, { abierta, cierre, cupos: Number(cupos) })
+    setGuardado(instantanea)
+  }
+
   const guardar = (e: React.FormEvent) => {
     e.preventDefault()
     const err: Record<string, string> = {}
@@ -32,8 +53,11 @@ function Formulario({ s }: { s: Semillero }) {
     if (!cierre) err.cierre = 'Elige una fecha de cierre'
     setErrores(err)
     if (Object.keys(err).length) return
-    actualizarConvocatoria(s.id, { abierta, cierre, cupos: n })
-    setGuardado(instantanea)
+    if (conectada && abierta && dias !== null && dias > PLAZO_LARGO_DIAS) {
+      setPlazoLargo(true)
+      return
+    }
+    registrar()
   }
 
   return (
@@ -56,15 +80,51 @@ function Formulario({ s }: { s: Semillero }) {
             <span className={`absolute top-1 h-6 w-6 rounded-full bg-white transition-all ${abierta ? 'left-7' : 'left-1'}`} />
           </button>
         </div>
+        {conectada && (
+          <fieldset>
+            <legend className="mb-2 font-semibold">¿Cuánto tiempo estará abierta?</legend>
+            <div className="flex flex-wrap gap-2">
+              {duraciones.map((d) => (
+                <button
+                  key={d.etiqueta}
+                  type="button"
+                  aria-pressed={elegida === d.etiqueta}
+                  className={elegida === d.etiqueta ? 'btn-primary' : 'btn-outline'}
+                  onClick={() => { setOtraFecha(false); setCierre(d.fecha) }}
+                >
+                  {d.etiqueta}
+                </button>
+              ))}
+              <button
+                type="button"
+                aria-pressed={elegida === null}
+                className={elegida === null ? 'btn-primary' : 'btn-outline'}
+                onClick={() => { setOtraFecha(true); document.getElementById('c-cierre')?.focus() }}
+              >
+                Otra fecha
+              </button>
+            </div>
+          </fieldset>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo label="Fecha de cierre" error={errores.cierre} htmlFor="c-cierre">
-            <input id="c-cierre" type="date" value={cierre} onChange={(e) => setCierre(e.target.value)} className="input" />
+            <input id="c-cierre" type="date" value={cierre} onChange={(e) => { setOtraFecha(true); setCierre(e.target.value) }} className="input" />
           </Campo>
           <Campo label="Cupos" error={errores.cupos} htmlFor="c-cupos">
             <input id="c-cupos" type="number" min={1} value={cupos} onChange={(e) => setCupos(e.target.value)} className="input" />
           </Campo>
         </div>
-        {cierre && <p className="text-sm">La convocatoria se cierra sola el {fmtFecha(cierre)} a las 23:59.</p>}
+        {cierre && (!conectada || dias === null || dias < 0) && <p className="text-sm">La convocatoria se cierra sola el {fmtFecha(cierre)} a las 23:59.</p>}
+        {cierre && conectada && dias !== null && dias >= 0 && (
+          <div role="status" className="space-y-1 text-sm">
+            <p>
+              La convocatoria se cierra sola el {fmtFecha(cierre)} a las 23:59: <strong>{enCuanto(dias)}</strong>.
+            </p>
+            {dias > PLAZO_LARGO_DIAS && (
+              <p className="font-semibold text-unal-vino">Es un plazo largo. Revisa que la fecha sea la que quieres.</p>
+            )}
+          </div>
+        )}
         <div className="flex justify-end gap-2">
           <Link to="/director" className="btn-outline">Cancelar</Link>
           <button type="submit" className="btn-primary">Guardar convocatoria</button>
@@ -79,6 +139,20 @@ function Formulario({ s }: { s: Semillero }) {
             <button className="btn-danger mt-3" onClick={() => setCerrarAhora(true)}>Cerrar convocatoria ahora</button>
           </Alerta>
         </div>
+      )}
+      {plazoLargo && dias !== null && (
+        <Dialog
+          titulo="¿Confirmas un plazo tan largo?"
+          onClose={() => setPlazoLargo(false)}
+          acciones={
+            <>
+              <button className="btn-outline" onClick={() => setPlazoLargo(false)}>Revisar la fecha</button>
+              <button className="btn-primary" onClick={() => { setPlazoLargo(false); registrar() }}>Sí, guardar</button>
+            </>
+          }
+        >
+          La convocatoria quedará abierta {enCuanto(dias).replace(/^en /, '')}, hasta el {fmtFecha(cierre)}. Los estudiantes podrán postularse hasta esa fecha.
+        </Dialog>
       )}
       {cerrarAhora && (
         <Dialog

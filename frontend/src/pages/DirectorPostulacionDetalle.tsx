@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useStore } from '../store'
-import { fmtFechaHora } from '../lib/utils'
+import { cuposDisponibles, fmtFechaHora } from '../lib/utils'
 import { Alerta, Dialog, HU, PageTitle } from '../components/UI'
 import NoPermiso from '../components/NoPermiso'
 import { BadgeEstado } from './DirectorPostulaciones'
 
 export default function DirectorPostulacionDetalle() {
   const { id } = useParams()
-  const { semilleros, sesion, postulaciones, abrirPostulacion, decidir } = useStore()
+  const { semilleros, sesion, postulaciones, abrirPostulacion, decidir, modo } = useStore()
   const [confirmar, setConfirmar] = useState<null | 'Aceptada' | 'Rechazada'>(null)
   const p = postulaciones.find((x) => x.id === id)
   const s = semilleros.find((x) => x.id === sesion?.semilleroId)
@@ -24,6 +24,9 @@ export default function DirectorPostulacionDetalle() {
   const retirada = p.estado === 'Retirada'
   const pendiente = p.estado === 'Enviada' || p.estado === 'En revisión'
   const sinCupos = s.convocatoria.aceptados >= s.convocatoria.cupos
+  const otrasPendientes = postulaciones.filter(
+    (x) => x.semilleroId === s.id && x.id !== p.id && (x.estado === 'Enviada' || x.estado === 'En revisión'),
+  ).length
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
@@ -88,11 +91,56 @@ export default function DirectorPostulacionDetalle() {
             </>
           }
         >
-          <p>
-            {confirmar === 'Aceptada' ? 'Aceptarás' : 'Rechazarás'} la postulación {p.numero}. Se le notificará a la persona por correo y la decisión quedará registrada con fecha y hora.
-          </p>
+          {modo === 'api' ? (
+            <AlcanceDecision decision={confirmar} numero={p.numero} otrasPendientes={otrasPendientes} cuposTras={cuposDisponibles(s) - 1} cupos={s.convocatoria.cupos} />
+          ) : (
+            <p>
+              {confirmar === 'Aceptada' ? 'Aceptarás' : 'Rechazarás'} la postulación {p.numero}. Se le notificará a la persona por correo y la decisión quedará registrada con fecha y hora.
+            </p>
+          )}
         </Dialog>
       )}
+    </div>
+  )
+}
+
+/**
+ * Versión conectada. Deja claro que la decisión afecta solo a esta postulación: en las pruebas de usabilidad
+ * un director preguntó, justo después de aceptar, «¿a todos o solo?».
+ */
+function AlcanceDecision({
+  decision,
+  numero,
+  otrasPendientes,
+  cuposTras,
+  cupos,
+}: {
+  decision: 'Aceptada' | 'Rechazada'
+  numero: string
+  otrasPendientes: number
+  cuposTras: number
+  cupos: number
+}) {
+  const otras =
+    otrasPendientes === 0
+      ? 'No hay otras postulaciones pendientes.'
+      : otrasPendientes === 1
+        ? 'La otra postulación pendiente no cambia.'
+        : `Las otras ${otrasPendientes} postulaciones pendientes no cambian.`
+  return (
+    <div className="space-y-2">
+      <p>
+        {decision === 'Aceptada' ? 'Aceptarás' : 'Rechazarás'} <strong>solo</strong> la postulación {numero}. {otras}
+      </p>
+      {decision === 'Aceptada' && (
+        <p>
+          Aceptar no cierra la convocatoria.{' '}
+          {cuposTras > 0
+            ? `Después quedarán ${cuposTras} de ${cupos} cupos.`
+            : 'Con esta se llenan los cupos: si quieres, cierra la convocatoria desde «Convocatoria».'}
+        </p>
+      )}
+      <p>Se le notificará a la persona por correo y la decisión quedará registrada con fecha y hora.</p>
     </div>
   )
 }

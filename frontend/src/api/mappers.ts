@@ -2,6 +2,7 @@
 import type {
   Area,
   Autorizacion,
+  CategoriaMinciencias,
   AvisoConvocatoria,
   EstadoPostulacion,
   Metricas,
@@ -26,6 +27,7 @@ export interface ApiCall {
 export interface ApiSeedbed {
   id: string
   kind?: 'seedbed' | 'research_group'
+  minciencias_category?: 'A1' | 'A' | 'B' | 'C' | 'recognized' | 'not_applicable' | null
   name: string
   area: string
   presentation: string | null
@@ -176,6 +178,15 @@ export function semestreNumero(texto: string): number {
   return texto === '10 o más' ? 10 : Number(texto)
 }
 
+const CATEGORIAS_MINCIENCIAS: Record<NonNullable<ApiSeedbed['minciencias_category']>, CategoriaMinciencias> = {
+  A1: 'A1',
+  A: 'A',
+  B: 'B',
+  C: 'C',
+  recognized: 'Reconocido',
+  not_applicable: 'No aplica',
+}
+
 export function aSemillero(s: ApiSeedbed): Semillero {
   const ajustes = s.contact_settings
   const telefono = ajustes ? ajustes.phone : s.contact.phone
@@ -183,6 +194,7 @@ export function aSemillero(s: ApiSeedbed): Semillero {
   return {
     id: s.id,
     tipo: s.kind === 'research_group' ? 'grupo' : 'semillero',
+    categoriaMinciencias: s.minciencias_category ? CATEGORIAS_MINCIENCIAS[s.minciencias_category] : undefined,
     nombre: s.name,
     descripcion: s.presentation ?? '',
     linea: s.research_lines.join('; '),

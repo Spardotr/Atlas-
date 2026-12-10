@@ -297,6 +297,8 @@ class CatalogService:
             "acronym": _blank(row["acronym"]),
             "area": row["area"],
             "research_group": _blank(row["research_group"]),
+            # Official data from the institutional file; only meaningful for research groups.
+            "minciencias_category": row["minciencias_category"],
             "department": _blank(row["department"]),
             "presentation": _blank(row["presentation"]),
             "requirements": _blank(row["requirements"]),

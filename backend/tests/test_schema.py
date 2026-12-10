@@ -227,3 +227,16 @@ def test_migration_004_seedbed_accepts_the_five_new_areas(conn, area):
     seedbed = insert_seedbed(conn, area=area)
 
     assert conn.execute("SELECT area FROM seedbed WHERE id = %s", (seedbed,)).fetchone()["area"] == area
+
+
+@pytest.mark.parametrize("category", ["A1", "A", "B", "C", "recognized", "not_applicable", None])
+def test_migration_010_seedbed_accepts_the_minciencias_categories(conn, category):
+    seedbed = insert_seedbed(conn, kind="research_group", minciencias_category=category)
+
+    row = conn.execute("SELECT minciencias_category FROM seedbed WHERE id = %s", (seedbed,)).fetchone()
+    assert row["minciencias_category"] == category
+
+
+def test_migration_010_seedbed_rejects_an_unknown_minciencias_category(conn):
+    with pytest.raises(errors.CheckViolation), conn.transaction():
+        insert_seedbed(conn, minciencias_category="Categoría A")

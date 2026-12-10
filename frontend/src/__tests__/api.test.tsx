@@ -50,6 +50,14 @@ describe('Datos reales: traducción de la API (HU-04, HU-12, HU-19)', () => {
     expect(aSemillero({ ...FICHA, kind: 'research_group' }).tipo).toBe('grupo')
   })
 
+  it('traduce la categoría Minciencias de los grupos', () => {
+    const grupo = { ...FICHA, kind: 'research_group' as const }
+    expect(aSemillero({ ...grupo, minciencias_category: 'A1' }).categoriaMinciencias).toBe('A1')
+    expect(aSemillero({ ...grupo, minciencias_category: 'recognized' }).categoriaMinciencias).toBe('Reconocido')
+    expect(aSemillero({ ...grupo, minciencias_category: 'not_applicable' }).categoriaMinciencias).toBe('No aplica')
+    expect(aSemillero({ ...grupo, minciencias_category: null }).categoriaMinciencias).toBeUndefined()
+  })
+
   it('traduce el semestre «10 o más» en ambos sentidos', () => {
     expect(semestreTexto(10)).toBe('10 o más')
     expect(semestreTexto(4)).toBe('4')
@@ -172,7 +180,7 @@ describe('Semilleros y grupos de investigación van separados', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   const SEMILLERO: ApiSeedbed = { ...FICHA, id: 's1', name: 'Semillero de robótica', kind: 'seedbed' }
-  const GRUPO: ApiSeedbed = { ...FICHA, id: 'g1', name: 'Grupo de robótica', kind: 'research_group', call: null }
+  const GRUPO: ApiSeedbed = { ...FICHA, id: 'g1', name: 'Grupo de robótica', kind: 'research_group', minciencias_category: 'B', call: null }
 
   function renderizar() {
     vi.stubGlobal(
@@ -208,6 +216,7 @@ describe('Semilleros y grupos de investigación van separados', () => {
     const tarjeta = await screen.findByRole('link', { name: /Grupo de investigación Grupo de robótica/ })
     expect(tarjeta).toHaveTextContent('Grupo de investigación')
     expect(tarjeta).not.toHaveTextContent('Convocatoria')
+    expect(tarjeta).toHaveTextContent('Minciencias B')
     expect(screen.queryByRole('link', { name: /Semillero Semillero de robótica/ })).not.toBeInTheDocument()
     expect(screen.getByTestId('contador')).toHaveTextContent('1 grupos de investigación')
   })

@@ -133,7 +133,7 @@ Llegan en migraciones nuevas.
 
 ### Tablas de extensión
 
-Existen también `member`, `project`, `product` y `classification`, y en `seedbed` las columnas `col_code`, `un_status`, `scienti_status`, `minciencias_category`, `address`, `group_email`, `gruplac_url`, `website_url`, `strategic_focus`, `research_priorities`, `interdisciplinary_view`. Sirven para extender el sistema sin migraciones; el MVP no las expone en la API.
+Existen también `member`, `project`, `product` y `classification`, y en `seedbed` las columnas `col_code`, `un_status`, `scienti_status`, `address`, `group_email`, `gruplac_url`, `website_url`, `strategic_focus`, `research_priorities`, `interdisciplinary_view`. Sirven para extender el sistema sin migraciones; el MVP no las expone en la API. La excepción es `minciencias_category` (migración 010): los grupos de investigación la muestran en la ficha. Viene del CSV de carga, toma los valores `A1`, `A`, `B`, `C`, `recognized` o `not_applicable`, y `NULL` significa sin información. El director no la edita.
 
 ## Mapa de API
 

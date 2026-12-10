@@ -54,12 +54,15 @@ export interface Convocatoria {
   aceptados: number
 }
 
+export type CategoriaMinciencias = 'A1' | 'A' | 'B' | 'C' | 'Reconocido' | 'No aplica'
+
 export interface Semillero {
   id: string
   nombre: string
   descripcion: string
   linea: string
   tipo?: 'semillero' | 'grupo' // sin dato (modo simulado) es un semillero; los grupos de investigación solo vienen de la API
+  categoriaMinciencias?: CategoriaMinciencias // solo grupos de investigación; sin dato es «Sin información»
   area: Area
   director: { nombre: string; correo: string }
   requisitos: string

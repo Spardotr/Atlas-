@@ -150,3 +150,55 @@ def test_th01_rejects_an_unknown_kind_with_line_and_field(vice_dean_client, conn
     assert body["field"] == "kind"
     assert body["details"][0]["line"] == 2
     assert conn.execute("SELECT count(*) AS n FROM seedbed").fetchone()["n"] == 0
+
+
+def test_th01_minciencias_category_accepts_spanish_labels_and_stored_values(vice_dean_client, conn):
+    csv = (
+        "name,area,research_group,director_email,kind,minciencias_category\n"
+        "Grupo A1,Materiales,G1,a@unal.edu.co,research_group,a1\n"
+        "Grupo reconocido,Materiales,G2,b@unal.edu.co,research_group,Reconocido\n"
+        "Grupo sin categoría,Materiales,G3,c@unal.edu.co,research_group,No  aplica\n"
+        "Grupo C,Materiales,G4,d@unal.edu.co,research_group,C\n"
+        "Grupo sin dato,Materiales,G5,e@unal.edu.co,research_group,\n"
+    )
+
+    assert _upload(vice_dean_client, csv).status_code == 200
+
+    rows = conn.execute("SELECT name, minciencias_category FROM seedbed").fetchall()
+    assert {r["name"]: r["minciencias_category"] for r in rows} == {
+        "Grupo A1": "A1",
+        "Grupo reconocido": "recognized",
+        "Grupo sin categoría": "not_applicable",
+        "Grupo C": "C",
+        "Grupo sin dato": None,
+    }
+
+
+def test_th01_a_file_without_minciencias_category_keeps_the_stored_one(vice_dean_client, conn):
+    _upload(vice_dean_client, "name,area,research_group,director_email,minciencias_category\nGrupo uno,Materiales,G,a@unal.edu.co,B\n")
+
+    _upload(vice_dean_client, "name,area,research_group,director_email\nGrupo uno,Materiales,G,a@unal.edu.co\n")
+
+    assert conn.execute("SELECT minciencias_category FROM seedbed").fetchone()["minciencias_category"] == "B"
+
+
+def test_th01_a_new_load_updates_the_minciencias_category(vice_dean_client, conn):
+    header = "name,area,research_group,director_email,minciencias_category\n"
+    _upload(vice_dean_client, header + "Grupo uno,Materiales,G,a@unal.edu.co,C\n")
+
+    _upload(vice_dean_client, header + "Grupo uno,Materiales,G,a@unal.edu.co,A\n")
+
+    assert conn.execute("SELECT minciencias_category FROM seedbed").fetchone()["minciencias_category"] == "A"
+
+
+def test_th01_rejects_an_unknown_minciencias_category_with_line_and_field(vice_dean_client, conn):
+    response = _upload(
+        vice_dean_client,
+        "name,area,research_group,director_email,minciencias_category\nX,Materiales,G,a@unal.edu.co,D\n",
+    )
+
+    assert response.status_code == 422
+    body = response.get_json()
+    assert body["field"] == "minciencias_category"
+    assert body["details"][0]["line"] == 2
+    assert conn.execute("SELECT count(*) AS n FROM seedbed").fetchone()["n"] == 0

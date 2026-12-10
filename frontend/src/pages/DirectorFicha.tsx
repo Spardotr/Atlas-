@@ -24,7 +24,7 @@ function FormularioFicha({ s }: { s: Semillero }) {
     sitioWeb: s.sitioWeb ?? '',
     logo: s.logo ?? '',
   })
-  const [errores, setErrores] = useState<{ sitioWeb?: string; logo?: string; whatsapp?: string }>({})
+  const [errores, setErrores] = useState<{ sitioWeb?: string; logo?: string; whatsapp?: string; linea?: string }>({})
 
   const elegirLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0]
@@ -61,11 +61,16 @@ function FormularioFicha({ s }: { s: Semillero }) {
       setErrores((x) => ({ ...x, sitioWeb: 'Escribe una dirección válida, por ejemplo https://mi-semillero.unal.edu.co' }))
       return
     }
+    // Versión conectada: toda ficha tiene al menos una línea de investigación (Vicedecanatura).
+    if (modo === 'api' && !f.linea.split(';').some((l) => l.trim())) {
+      setErrores((x) => ({ ...x, linea: 'Escribe al menos una línea de investigación.' }))
+      return
+    }
     if (f.whatsapp.trim() && !numeroWhatsApp(f.whatsapp)) {
       setErrores((x) => ({ ...x, whatsapp: 'Escribe un número de celular válido, por ejemplo 300 123 4567' }))
       return
     }
-    setErrores((x) => ({ ...x, sitioWeb: undefined, whatsapp: undefined }))
+    setErrores((x) => ({ ...x, sitioWeb: undefined, whatsapp: undefined, linea: undefined }))
     setF((x) => ({ ...x, sitioWeb: sitio }))
     setGuardado(JSON.stringify({ ...f, sitioWeb: sitio }))
     const hayContacto = f.telefono.trim() || f.whatsapp.trim()
@@ -99,7 +104,7 @@ function FormularioFicha({ s }: { s: Semillero }) {
       <p className="text-sm text-unal-gris-oscuro">Los cambios se publican de inmediato. No requieren aprobación central.</p>
       <Campo label="Nombre del semillero" htmlFor="e-nombre"><input id="e-nombre" value={s.nombre} readOnly className="input bg-gray-100" /></Campo>
       <Campo label="Descripción" htmlFor="e-desc"><textarea id="e-desc" rows={4} className="input" value={f.descripcion} onChange={(e) => setF({ ...f, descripcion: e.target.value })} /></Campo>
-      <Campo label="Línea de investigación" htmlFor="e-linea"><input id="e-linea" className="input" value={f.linea} onChange={(e) => setF({ ...f, linea: e.target.value })} /></Campo>
+      <Campo label="Línea de investigación" htmlFor="e-linea" error={errores.linea}><input id="e-linea" className="input" value={f.linea} onChange={(e) => setF({ ...f, linea: e.target.value })} /></Campo>
       <div className="grid gap-4 sm:grid-cols-2">
         {modo === 'api' ? (
           <Campo label="Director" htmlFor="e-dir" hint="Viene de la carga institucional; para corregirlo escribe a la Vicedecanatura."><input id="e-dir" value={f.directorNombre} readOnly className="input bg-gray-100" /></Campo>

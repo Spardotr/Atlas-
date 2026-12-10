@@ -252,6 +252,10 @@ class CatalogService:
                     raise ValidationFailed("Cada línea admite máximo 150 caracteres.", code="too_long", field="research_lines")
                 if name.lower() not in {line.lower() for line in lines}:
                     lines.append(name)
+            if not lines:
+                raise ValidationFailed(
+                    "La ficha debe tener al menos una línea de investigación.", code="required", field="research_lines"
+                )
             if len(lines) > MAX_LINES:
                 raise ValidationFailed(f"Registra máximo {MAX_LINES} líneas.", code="too_many", field="research_lines")
             changes["research_lines"] = lines

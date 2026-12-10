@@ -161,6 +161,41 @@ describe('Datos reales: la interfaz lee del backend', () => {
     expect(menu).toHaveTextContent('AP')
   })
 
+  it('el director no puede dejar su ficha sin línea de investigación', async () => {
+    const director: ApiMe = {
+      id: 'd1',
+      email: 'director.demo@unal.edu.co',
+      full_name: 'Prof. Martín Salcedo',
+      program: null,
+      semester: null,
+      role: 'director',
+      adult_declared_at: null,
+      seedbeds: [{ id: FICHA.id, name: FICHA.name }],
+    }
+    const fetchMock = backend({
+      '/auth/options': { status: 200, body: { google: true, dev_login: false } },
+      '/areas': { status: 200, body: { items: ['Robótica y control'] } },
+      '/seedbeds?page=1': { status: 200, body: { items: [FICHA], page: 1, page_size: 20, total: 1 } },
+      [`/seedbeds/${FICHA.id}`]: { status: 200, body: FICHA },
+      [`/seedbeds/${FICHA.id}/applications`]: { status: 200, body: { items: [] } },
+      '/me': { status: 200, body: director },
+    })
+    render(
+      <MemoryRouter initialEntries={['/director/ficha']}>
+        <ApiStoreProvider>
+          <AppRoutes />
+        </ApiStoreProvider>
+      </MemoryRouter>,
+    )
+    const linea = await screen.findByLabelText(/Línea de investigación/)
+    fireEvent.change(linea, { target: { value: ' ; ' } })
+    fireEvent.click(screen.getByRole('button', { name: /Guardar/ }))
+
+    expect(await screen.findByText('Escribe al menos una línea de investigación.')).toBeInTheDocument()
+    const llamadas = fetchMock.mock.calls as unknown as [string, RequestInit | undefined][]
+    expect(llamadas.some(([, init]) => init?.method === 'PATCH')).toBe(false)
+  })
+
   it('avisa si no puede conectar con el backend y permite reintentar', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
     render(

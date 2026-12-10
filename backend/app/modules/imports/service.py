@@ -13,14 +13,13 @@ from app.shared.auth import VICE_DEAN, Actor, require_role
 from app.shared.db import Database
 from app.shared.errors import ValidationFailed
 
-REQUIRED_COLUMNS = ("name", "area", "research_group", "director_email")
+REQUIRED_COLUMNS = ("name", "area", "research_group", "director_email", "research_lines")
 OPTIONAL_COLUMNS = (
     "acronym",
     "department",
     "director_name",
     "presentation",
     "requirements",
-    "research_lines",
     "col_code",
     "kind",
     "minciencias_category",
@@ -134,13 +133,23 @@ def parse_seedbeds_csv(content: bytes) -> list[dict[str, Any]]:
 
 def _validate(values: dict[str, Any]) -> list[tuple[str, str]]:
     errors: list[tuple[str, str]] = []
-    labels = {"name": "el nombre", "area": "el área", "research_group": "el grupo", "director_email": "el correo del director"}
+    labels = {
+        "name": "el nombre",
+        "area": "el área",
+        "research_group": "el grupo",
+        "director_email": "el correo del director",
+        "research_lines": "la línea de investigación",
+    }
     for column in REQUIRED_COLUMNS:
         if not values.get(column):
             errors.append((column, f"Falta {labels[column]}."))
     for column, limit in LIMITS.items():
         if values.get(column) and len(values[column]) > limit:
             errors.append((column, f"Supera {limit} caracteres."))
+    # Every record has at least one research line (Vicedecanatura): "|" alone is still empty.
+    lines = values.get("research_lines")
+    if lines and not any(item.strip() for item in lines.split(LINE_SEPARATOR)):
+        errors.append(("research_lines", "Falta la línea de investigación."))
     if values.get("area") and values["area"] not in AREAS:
         errors.append(("area", f"El área «{values['area']}» no está en la lista de áreas del catálogo."))
     if values.get("kind") and values["kind"] not in KINDS:

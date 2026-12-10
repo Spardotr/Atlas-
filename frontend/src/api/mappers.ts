@@ -12,6 +12,7 @@ import type {
   Semillero,
   Sesion,
 } from '../types'
+import type { DatosTrabajo, TipoTrabajo, Trabajo } from '../types'
 import { nombreDesdeCorreo } from '../lib/utils'
 
 export interface ApiCall {
@@ -39,6 +40,58 @@ export interface ApiSeedbed {
   contact: { phone: string | null; whatsapp: string | null }
   contact_settings?: { phone: string | null; phone_public: boolean; whatsapp: string | null; whatsapp_public: boolean }
   call: ApiCall | null
+  /** Solo en el detalle (GET /seedbeds/{id}). */
+  products?: ApiProduct[]
+}
+
+export type ApiProductType = 'talk' | 'poster' | 'article' | 'thesis' | 'software' | 'other'
+
+export interface ApiProduct {
+  id: string
+  product_type: ApiProductType
+  title: string
+  venue: string | null
+  year: number
+  url: string | null
+  authors: string | null
+  authors_public?: boolean
+}
+
+const TIPOS_DE_API: Record<ApiProductType, TipoTrabajo> = {
+  talk: 'Ponencia',
+  poster: 'Póster',
+  article: 'Artículo',
+  thesis: 'Trabajo de grado',
+  software: 'Software',
+  other: 'Otro',
+}
+
+export function aTrabajo(p: ApiProduct): Trabajo {
+  return {
+    id: p.id,
+    tipo: TIPOS_DE_API[p.product_type],
+    titulo: p.title,
+    evento: p.venue ?? undefined,
+    anio: p.year,
+    enlace: p.url ?? undefined,
+    autores: p.authors ?? undefined,
+    publicarAutores: p.authors_public,
+  }
+}
+
+/** Cuerpo de POST /seedbeds/{id}/products y PATCH /products/{id}: asigna todos los campos. */
+export function aProductoApi(t: DatosTrabajo): Omit<ApiProduct, 'id'> {
+  const tipo = (Object.keys(TIPOS_DE_API) as ApiProductType[]).find((k) => TIPOS_DE_API[k] === t.tipo) ?? 'other'
+  const autores = t.autores?.trim() || null
+  return {
+    product_type: tipo,
+    title: t.titulo.trim(),
+    venue: t.evento?.trim() || null,
+    year: t.anio,
+    url: t.enlace?.trim() || null,
+    authors: autores,
+    authors_public: !!autores && !!t.publicarAutores,
+  }
 }
 
 export interface ApiPage<T> {
@@ -201,6 +254,7 @@ export function aSemillero(s: ApiSeedbed): Semillero {
     area: s.area as Area,
     director: { nombre: s.director.name ?? '', correo: s.director.email },
     requisitos: s.requirements ?? '',
+    trabajos: s.products?.map(aTrabajo),
     convocatoria: s.call
       ? { id: s.call.id, abierta: s.call.status === 'open', cierre: s.call.closes_on, cupos: s.call.seats, aceptados: s.call.accepted ?? 0 }
       : { abierta: false, cierre: fechaBogota(new Date().toISOString()), cupos: 0, aceptados: 0 },

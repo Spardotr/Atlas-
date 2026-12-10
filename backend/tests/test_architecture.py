@@ -13,7 +13,7 @@ MODULES = sorted(p.name for p in MODULES_DIR.iterdir() if p.is_dir() and not p.n
 OWNED_TABLES = {
     "applications": {"application"},
     "calls": {"open_call", "call_alert"},
-    "catalog": {"seedbed", "research_line"},
+    "catalog": {"seedbed", "research_line", "product"},
     "identity": {"app_user"},
     "imports": set(),
     "metrics": {

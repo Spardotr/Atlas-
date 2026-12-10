@@ -12,7 +12,7 @@ from app.shared.auth import DIRECTOR, Actor
 from app.shared.clock import Clock
 from app.shared.db import Database
 from app.shared.errors import NotFound, PermissionDenied, ValidationFailed
-from app.shared.validation import optional_bool, optional_text, reject_unknown
+from app.shared.validation import optional_bool, optional_text, reject_unknown, required_int
 
 PAGE_SIZE = 20
 
@@ -50,6 +50,13 @@ IMPORTED_EDITABLE_FIELDS = ("presentation", "requirements", "research_lines")
 
 PHONE_PATTERN = re.compile(r"^[0-9+()\s-]{7,30}$")
 MAX_LINES = 10
+
+# Talks and student works the director publishes on the record (migration 011).
+PRODUCT_TYPES = ("talk", "poster", "article", "thesis", "software", "other")
+PRODUCT_FIELDS = ("product_type", "title", "venue", "year", "url", "authors", "authors_public")
+MAX_PRODUCTS = 100
+FIRST_PRODUCT_YEAR = 1950
+URL_PATTERN = re.compile(r"^https?://\S+$")
 
 NOT_RECORD_DIRECTOR = (
     "Tu correo no coincide con el del director registrado en esta ficha. Para corregirlo, escribe a la "
@@ -99,8 +106,11 @@ class CatalogService:
             if row is None:
                 raise NotFound("No encontramos este semillero.")
             lines = repository.lines_for(conn, [seedbed_id]).get(seedbed_id, [])
+            products = repository.products_for(conn, seedbed_id)
         view = self._view(row, lines)
-        if actor is not None and self._is_owner(actor, row):
+        owner = actor is not None and self._is_owner(actor, row)
+        view["products"] = [self._product_view(product, owner=owner) for product in products]
+        if owner:
             view["contact_settings"] = {
                 "phone": row["phone"],
                 "phone_public": row["phone_public"],
@@ -177,6 +187,132 @@ class CatalogService:
                 values["director_edited_fields"] = sorted(set(row["director_edited_fields"]) | edited)
                 repository.update(conn, seedbed_id, values)
         return self.get(seedbed_id, actor)
+
+    # Talks and student works -------------------------------------------------------------------
+
+    def add_product(self, actor: Actor, seedbed_id: UUID, payload: Mapping[str, Any]) -> dict[str, Any]:
+        """The director publishes a talk or a student work on their record."""
+        reject_unknown(payload, PRODUCT_FIELDS)
+        values = self._parse_product(payload)
+        for field, message in (
+            ("product_type", "Elige el tipo de trabajo."),
+            ("title", "Escribe el título."),
+            ("year", "Escribe el año."),
+        ):
+            if values.get(field) is None:
+                raise ValidationFailed(message, code="required", field=field)
+        values.setdefault("authors_public", False)
+        self._check_authors(values)
+        now = self._clock.now()
+        with self._db.transaction() as conn:
+            row = self._owned_record(conn, actor, seedbed_id)
+            if repository.count_products(conn, seedbed_id) >= MAX_PRODUCTS:
+                raise ValidationFailed(
+                    f"Una ficha admite máximo {MAX_PRODUCTS} trabajos.", code="too_many", field="title"
+                )
+            product_id = repository.insert_product(conn, seedbed_id, {**values, "created_at": now, "updated_at": now})
+            repository.update(conn, row["id"], {"updated_at": now})
+            product = repository.get_product(conn, product_id)
+        return self._product_view(product, owner=True)
+
+    def update_product(self, actor: Actor, product_id: UUID, payload: Mapping[str, Any]) -> dict[str, Any]:
+        """Partial edit. New author names need a new authorization, as a new phone does (HU-30)."""
+        reject_unknown(payload, PRODUCT_FIELDS)
+        changes = self._parse_product(payload)
+        for field in ("product_type", "title", "year"):
+            if field in payload and changes.get(field) is None:
+                raise ValidationFailed("Este campo es obligatorio.", code="required", field=field)
+        now = self._clock.now()
+        with self._db.transaction() as conn:
+            current = repository.get_product(conn, product_id, for_update=True)
+            if current is None:
+                raise NotFound("No encontramos este trabajo.")
+            self._owned_record(conn, actor, current["seedbed_id"])
+            values = {field: value for field, value in changes.items() if current[field] != value}
+            if "authors" in values and "authors_public" not in payload:
+                values["authors_public"] = False
+            self._check_authors({**current, **values})
+            if values:
+                repository.update_product(conn, product_id, {**values, "updated_at": now})
+                repository.update(conn, current["seedbed_id"], {"updated_at": now})
+            product = repository.get_product(conn, product_id)
+        return self._product_view(product, owner=True)
+
+    def delete_product(self, actor: Actor, product_id: UUID) -> None:
+        with self._db.transaction() as conn:
+            current = repository.get_product(conn, product_id, for_update=True)
+            if current is None:
+                raise NotFound("No encontramos este trabajo.")
+            self._owned_record(conn, actor, current["seedbed_id"])
+            repository.delete_product(conn, product_id)
+            repository.update(conn, current["seedbed_id"], {"updated_at": self._clock.now()})
+
+    def _owned_record(self, conn: Any, actor: Actor, seedbed_id: UUID) -> dict[str, Any]:
+        row = repository.get(conn, seedbed_id, for_update=True)
+        if row is None:
+            raise NotFound("No encontramos este semillero.")
+        if not self._is_owner(actor, row):
+            raise PermissionDenied("Solo el director de este semillero puede publicar sus trabajos.")
+        return row
+
+    def _parse_product(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        values: dict[str, Any] = {}
+        if "product_type" in payload:
+            kind = payload["product_type"]
+            if kind is not None and kind not in PRODUCT_TYPES:
+                raise ValidationFailed("Elige un tipo de trabajo de la lista.", code="invalid_type", field="product_type")
+            values["product_type"] = kind
+        if "title" in payload:
+            values["title"] = optional_text(payload, "title", max_length=300)
+        if "venue" in payload:
+            values["venue"] = optional_text(payload, "venue", max_length=200)
+        if "year" in payload:
+            year = payload["year"]
+            if year == "":
+                year = None
+            if year is not None:
+                last = self._clock.now().year + 1
+                year = required_int(
+                    payload, "year", minimum=FIRST_PRODUCT_YEAR, maximum=last,
+                    message=f"Escribe un año entre {FIRST_PRODUCT_YEAR} y {last}.",
+                )
+            values["year"] = year
+        if "url" in payload:
+            url = optional_text(payload, "url", max_length=500)
+            if url is not None and not URL_PATTERN.match(url):
+                raise ValidationFailed(
+                    "Escribe un enlace completo, que empiece por https://", code="invalid_url", field="url"
+                )
+            values["url"] = url
+        if "authors" in payload:
+            values["authors"] = optional_text(payload, "authors", max_length=500)
+        if "authors_public" in payload:
+            values["authors_public"] = bool(optional_bool(payload, "authors_public"))
+        return values
+
+    @staticmethod
+    def _check_authors(values: Mapping[str, Any]) -> None:
+        if values.get("authors_public") and not values.get("authors"):
+            raise ValidationFailed(
+                "Escribe los autores antes de autorizar su publicación.", code="required", field="authors"
+            )
+
+    @staticmethod
+    def _product_view(row: Mapping[str, Any], *, owner: bool) -> dict[str, Any]:
+        """Author names are public only with the authors' agreement; the director always sees them."""
+        view = {
+            "id": row["id"],
+            "product_type": row["product_type"],
+            "title": row["title"],
+            "venue": row["venue"],
+            "year": row["year"],
+            "url": row["url"],
+            "authors": row["authors"] if row["authors_public"] else None,
+        }
+        if owner:
+            view["authors"] = row["authors"]
+            view["authors_public"] = row["authors_public"]
+        return view
 
     # Imports (TH-01) ---------------------------------------------------------------------------
 

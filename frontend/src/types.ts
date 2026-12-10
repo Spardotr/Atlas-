@@ -72,7 +72,27 @@ export interface Semillero {
   contacto?: Contacto
   sitioWeb?: string // URL https opcional
   logo?: string // imagen (data URL) opcional
+  trabajos?: Trabajo[] // ponencias y trabajos de los estudiantes; solo en la versión conectada y en el detalle de la ficha
 }
+
+export const TIPOS_TRABAJO = ['Ponencia', 'Póster', 'Artículo', 'Trabajo de grado', 'Software', 'Otro'] as const
+export type TipoTrabajo = (typeof TIPOS_TRABAJO)[number]
+
+/** Ponencia o trabajo de estudiantes que el director publica en la ficha. */
+export interface Trabajo {
+  id: string
+  tipo: TipoTrabajo
+  titulo: string
+  evento?: string
+  anio: number
+  enlace?: string
+  /** Nombres de los autores: el público solo los ve si los autores autorizaron; el director siempre. */
+  autores?: string
+  /** Solo lo conoce el director: «Los autores autorizaron publicar su nombre». */
+  publicarAutores?: boolean
+}
+
+export type DatosTrabajo = Omit<Trabajo, 'id'>
 
 export interface Perfil {
   correo: string

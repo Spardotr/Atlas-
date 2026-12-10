@@ -53,6 +53,8 @@ tags:
     description: Tablero de la Vicedecanatura (HU-24, HU-25, HU-26, HU-27)
   - name: Carga de fichas
     description: Carga inicial desde CSV (TH-01)
+  - name: Trabajos
+    description: Ponencias y trabajos de los estudiantes que el director publica en la ficha
 security:
   - session: []
 
@@ -467,6 +469,100 @@ paths:
                 field: null
         "422":
           $ref: "#/components/responses/Invalid"
+
+  /seedbeds/{seedbed_id}/products:
+    parameters:
+      - $ref: "#/components/parameters/SeedbedId"
+    post:
+      tags: [Trabajos]
+      summary: Publicar una ponencia o un trabajo de estudiantes
+      description: |
+        Solo el director dueño, en semilleros y en grupos de investigación. Se ve de inmediato en la ficha
+        (`GET /seedbeds/{id}`, campo `products`) y actualiza su fecha. Los nombres de los autores son datos
+        personales: solo se publican con `authors_public: true`, que el director marca cuando los autores
+        autorizaron. Máximo 100 trabajos por ficha. Solo enlaces: no se suben archivos.
+      operationId: addProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductRequest"
+            example:
+              product_type: talk
+              title: Navegación autónoma en invernaderos
+              venue: Encuentro Nacional de Semilleros 2026
+              year: 2026
+              url: https://repositorio.unal.edu.co/handle/123
+              authors: Ana Pérez y Luis Gómez
+              authors_public: true
+      responses:
+        "201":
+          description: El trabajo publicado, con los campos que ve su director.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+
+  /products/{product_id}:
+    parameters:
+      - name: product_id
+        in: path
+        required: true
+        description: "`id` del trabajo, de `products` en la ficha."
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags: [Trabajos]
+      summary: Corregir un trabajo publicado
+      description: |
+        Solo el director dueño. Asigna los campos enviados. Si cambian los autores y no se envía
+        `authors_public`, sus nombres dejan de publicarse hasta una nueva autorización.
+      operationId: updateProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductRequest"
+      responses:
+        "200":
+          description: El trabajo corregido.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      tags: [Trabajos]
+      summary: Quitar un trabajo de la ficha
+      description: Solo el director dueño.
+      operationId: deleteProduct
+      responses:
+        "204":
+          description: El trabajo ya no aparece en la ficha.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /seedbeds/{seedbed_id}/applications:
     parameters:
@@ -1460,11 +1556,75 @@ components:
               type: [string, "null"]
         contact_settings:
           $ref: "#/components/schemas/ContactSettings"
+        products:
+          type: array
+          description: |
+            Solo en `GET /seedbeds/{id}`. Ponencias y trabajos de los estudiantes, del más reciente al más
+            antiguo. `authors` es `null` si los autores no autorizaron publicar su nombre; el director dueño
+            ve siempre los autores y `authors_public`.
+          items:
+            $ref: "#/components/schemas/Product"
         call:
           anyOf:
             - $ref: "#/components/schemas/SeedbedCall"
             - type: "null"
           description: "`null` si el semillero nunca ha abierto una convocatoria."
+
+    ProductType:
+      type: string
+      enum: [talk, poster, article, thesis, software, other]
+      description: Ponencia, póster, artículo, trabajo de grado, software u otro.
+
+    Product:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        product_type:
+          $ref: "#/components/schemas/ProductType"
+        title:
+          type: string
+        venue:
+          type: [string, "null"]
+          description: Evento o revista.
+        year:
+          type: integer
+        url:
+          type: [string, "null"]
+        authors:
+          type: [string, "null"]
+        authors_public:
+          type: boolean
+          description: Solo lo ve el director dueño.
+
+    ProductRequest:
+      type: object
+      additionalProperties: false
+      description: "Al publicar, `product_type`, `title` y `year` son obligatorios."
+      properties:
+        product_type:
+          $ref: "#/components/schemas/ProductType"
+        title:
+          type: string
+          maxLength: 300
+        venue:
+          type: [string, "null"]
+          maxLength: 200
+        year:
+          type: integer
+          minimum: 1950
+          description: Hasta el año siguiente al actual.
+        url:
+          type: [string, "null"]
+          maxLength: 500
+          pattern: '^https?://\S+$'
+        authors:
+          type: [string, "null"]
+          maxLength: 500
+        authors_public:
+          type: boolean
+          description: Los autores autorizaron publicar su nombre. Requiere `authors`.
 
     SeedbedPage:
       type: object

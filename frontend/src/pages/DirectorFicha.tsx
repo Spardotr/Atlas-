@@ -5,6 +5,7 @@ import { fmtFecha, normalizarUrl, numeroWhatsApp, reducirImagen } from '../lib/u
 import { Alerta, Campo, Dialog, HU, PageTitle } from '../components/UI'
 import { BadgeConvocatoria, SelloFicha } from '../components/Semillero'
 import NoPermiso from '../components/NoPermiso'
+import { GestionTrabajos } from '../components/Trabajos'
 import { useCambiosSinGuardar } from '../components/CambiosSinGuardar'
 import type { Semillero } from '../types'
 
@@ -176,7 +177,7 @@ function FormularioFicha({ s }: { s: Semillero }) {
 
 export default function DirectorFicha() {
   const [params] = useSearchParams()
-  const { semilleros, sesion, role, reclamarFicha } = useStore()
+  const { semilleros, sesion, role, reclamarFicha, modo } = useStore()
   const [reclamando, setReclamando] = useState(false)
   const [confirmo, setConfirmo] = useState(false)
 
@@ -222,6 +223,7 @@ export default function DirectorFicha() {
       )}
 
       <FormularioFicha key={`${s.id}-${s.actualizadoEn}-${s.estadoFicha}`} s={s} />
+      {esPropio && modo === 'api' && <GestionTrabajos s={s} />}
 
       {reclamando && (
         <Dialog

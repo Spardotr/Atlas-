@@ -5,6 +5,7 @@ import type {
   Autorizacion,
   AvisoConvocatoria,
   CorreoSimulado,
+  DatosTrabajo,
   FinalidadAut,
   Metricas,
   Perfil,
@@ -71,6 +72,11 @@ export interface Store {
   actualizarSemillero: (id: string, patch: Partial<Semillero>) => void
   actualizarConvocatoria: (id: string, patch: Partial<Semillero['convocatoria']>) => void
   reclamarFicha: (id: string) => void
+  /** Lee el detalle de una ficha (con sus trabajos). El prototipo no lo necesita. */
+  cargarFicha: (id: string) => Promise<void>
+  /** Publica (sin id) o corrige (con id) una ponencia o trabajo. El prototipo no los tiene. */
+  guardarTrabajo: (semilleroId: string, datos: DatosTrabajo, id?: string) => Promise<boolean>
+  borrarTrabajo: (semilleroId: string, id: string) => Promise<boolean>
   actualizarPerfil: (patch: Partial<Pick<Perfil, 'nombre' | 'programa' | 'semestre'>>) => void
   eliminarPerfil: () => void
   resetear: () => void

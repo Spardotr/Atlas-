@@ -117,7 +117,7 @@ Las migraciones son archivos SQL numerados en `backend/migrations/`. `migrate.py
 | --- | --- |
 | `outbox_email` | Bandeja de salida: `recipient`, `template`, `purpose`, `payload` JSONB, `status`, `attempts`, `next_attempt_at`, `last_error`, `provider_message_id`, `created_at`, `sent_at`. `status` en `pending`, `sent`, `failed`, `skipped`, `cancelled`. Las columnas nuevas llegan en una migración nueva. |
 | `audit_event` | Decisiones, revocaciones, eliminaciones y, desde la Fase 10, accesos de directores a postulaciones (TH-04): `actor_id`, `action`, `entity`, `entity_id`, `detail` JSONB, `occurred_at`. Solo inserciones. |
-| `change_log` | Historial de cambios de `seedbed`, `open_call` y `application`, llenado por un trigger. Solo inserciones. Sin datos personales. |
+| `change_log` | Historial de cambios de `seedbed`, `open_call`, `application` y `product`, llenado por un trigger. Solo inserciones. Sin datos personales. |
 
 ### Cambios de las fases 10 y 11
 
@@ -134,6 +134,8 @@ Llegan en migraciones nuevas.
 ### Tablas de extensión
 
 Existen también `member`, `project`, `product` y `classification`, y en `seedbed` las columnas `col_code`, `un_status`, `scienti_status`, `address`, `group_email`, `gruplac_url`, `website_url`, `strategic_focus`, `research_priorities`, `interdisciplinary_view`. Sirven para extender el sistema sin migraciones; el MVP no las expone en la API. La excepción es `minciencias_category` (migración 010): los grupos de investigación la muestran en la ficha. Viene del CSV de carga, toma los valores `A1`, `A`, `B`, `C`, `recognized` o `not_applicable`, y `NULL` significa sin información. El director no la edita.
+
+**Ponencias y trabajos (migración 011).** `product` sí se usa: guarda las ponencias y los trabajos de los estudiantes que el director publica en su ficha (`product_type` en `talk`, `poster`, `article`, `thesis`, `software`, `other`; título, `venue`, `year` y `url`, solo enlaces http o https). `authors` es un dato personal: solo se publica si el director marca `authors_public` («Los autores autorizaron publicar su nombre»), vuelve a `false` si cambian los nombres y nunca llega a `change_log`. Máximo 100 por ficha.
 
 ## Mapa de API
 
@@ -155,6 +157,9 @@ Todo bajo `/api/v1`, en JSON. Errores con la forma `{"code", "message", "field"}
 | `PATCH /seedbeds/{id}` | Director dueño | HU-30 |
 | `POST /seedbeds/{id}/calls` | Director dueño | HU-32, HU-14 |
 | `PATCH /calls/{id}` | Director dueño | HU-32 |
+| `POST /seedbeds/{id}/products` | Director dueño | Ponencias y trabajos (fuera de las Must) |
+| `PATCH /products/{id}` | Director dueño | Ponencias y trabajos |
+| `DELETE /products/{id}` | Director dueño | Ponencias y trabajos |
 | `POST /me/adult-declaration` | Estudiante | HU-15 |
 | `POST /me/consents` | Estudiante | HU-16, HU-13 |
 | `GET /me/call-alerts` | Estudiante | HU-13 |
@@ -549,6 +554,7 @@ Tomadas el 1, el 3 y el 9 de diciembre de 2026. Resuelven contradicciones entre 
 - **Rutas:** se usan las del Módulo IV para verificar la ficha (`POST /seedbeds/{id}/verification`) y revocar autorizaciones (`POST /me/consents/{id}/revocation`).
 - **Frontend:** se conecta a la API; los datos de demostración pasan a PostgreSQL.
 - **Foto de perfil** (fuera de las historias Must, a prueba): si la cuenta de Google tiene foto, el encabezado se la muestra solo a su dueño. Vive en la sesión, no en la base, y nunca llega a directores, correos ni indicadores. Está detrás de `PROFILE_PICTURE_ENABLED`, apagada por defecto; antes de activarla en Pruebas o UAT hay que incluirla en el aviso de privacidad.
+- **Ponencias y trabajos (9 de diciembre, fuera de las historias Must):** el director publica en su ficha, semillero o grupo, las ponencias y los trabajos de sus estudiantes, y la ficha pública los muestra. Solo enlaces, sin archivos. Los nombres de los autores se publican solo si el director confirma que los autores lo autorizaron. Solo en la versión conectada: el prototipo no cambia.
 - **Correo (3 de diciembre):** Resend por API HTTPS, con envío real en Pruebas y en UAT. Para la demo, en Pruebas le llega a cualquier persona que haya entrado con su cuenta de la Universidad; mientras haya datos de demostración, no sale a direcciones sin confirmar.
 - **Historias Should (3 de diciembre):** entran HU-03, HU-10, HU-23, HU-27 y TH-04 (Fase 10) y HU-13, HU-14 y HU-22 (Fase 11). Quedan fuera HU-11, porque depende de SP-01; HU-31, porque su criterio pide 6 meses sin cambios en una ficha, algo que no se alcanza a ver en un semestre; y TH-03, porque el periodo de conservación todavía no está aprobado (RNF-L08 propone un año).
 - **Categoría Minciencias (9 de diciembre):** los grupos de investigación muestran su categoría (A1, A, B, C, Reconocido o «No aplica»), cargada por CSV (migración 010). Fuera de las historias Must.
